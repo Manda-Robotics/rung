@@ -278,8 +278,51 @@ def test_model_call_budget_includes_rejected_arguments():
     )
     result = run_episode(emb, p, task="banana_in_bowl", limits=Limits(max_model_calls=1))
     assert result.end_reason == EndReason.MODEL_CALLS
+    assert "out-of-bounds" in (result.error or "")
     assert result.usage.calls == 1
     assert result.servo_steps == 0
+
+
+def test_rejected_motion_followed_by_done_is_not_a_terminal_error(tmp_path):
+    from rung.contracts.trace import TraceWriter
+    from rung.diagnostics import inspect_episode
+    from rung.loop import EndReason, run_episode
+    from rung.record import Recorder
+
+    bad = reply(
+        "move_relative",
+        {"delta_xyz_m": [0, 0, 0.11], "rotation_vector_rad": [0, 0, 0], "note": "large"},
+    )
+    emb, p, fake = make_policy([bad, reply("done")])
+    folder = tmp_path / "retry"
+    trace = TraceWriter(folder / "trace.jsonl")
+    result = run_episode(
+        emb, p, task="banana_in_bowl", episode_id="retry", trace=trace, recorder=Recorder(tmp_path)
+    )
+
+    assert result.end_reason is EndReason.DONE
+    assert result.decisions == 1 and result.usage.calls == 2
+    assert any(
+        step["type"] == "function_result" and step["call_id"] == "call1" and step["is_error"]
+        for step in fake.requests[1]["input"]
+    )
+    rejected = next(e for e in trace.events if e.kind == "decision")
+    assert "out-of-bounds" in rejected.payload["error"]
+    assert result.error is None
+    assert trace.events[-1].payload["error"] is None
+    report = inspect_episode(folder)
+    assert report["decision_count"] == result.decisions
+    assert report["event_counts"]["decision"] == 2
+    failed, done = report["turns"]
+    assert failed["before_rgb"] == done["before_rgb"]
+    assert "obs_0000_scene.png" in failed["before_rgb"]
+    assert failed["after_rgb"] == []
+    assert failed["findings"][0]["reason"] == rejected.payload["error"]
+    assert report["outcome_classification"] == "native_policy_failure"
+    assert done["tool"] == "done"
+    assert any(
+        f["kind"] == "completion_claim_disagrees_with_native_outcome" for f in done["findings"]
+    )
 
 
 def test_last_allowed_call_still_executes_its_motion():
