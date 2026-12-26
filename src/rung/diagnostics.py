@@ -58,11 +58,31 @@ def inspect_episode(directory: Path) -> dict:
     directory = directory.resolve()
     trace = directory / "trace.jsonl"
     turns: list[dict] = []
+    decision_count = 0
     current: dict[tuple, dict] = {}
     errors: Counter = Counter()
     kinds: Counter = Counter()
     malformed = []
-    unattached_findings = []
+    unattached_findings: list[dict] = []
+
+    # The CLI shares one trace across episodes. Standalone recordings keep
+    # the trace and frames together. Never borrow frames from another episode.
+    recordings = directory / "episodes"
+    folders = (
+        {p.name: p for p in recordings.iterdir() if p.is_dir()} if recordings.is_dir() else None
+    )
+
+    def frames(episode: str | None, index: int) -> list[str]:
+        folder = directory
+        if folders is not None:
+            if episode is None or episode not in folders:
+                return []
+            folder = folders[episode]
+        return [
+            p.relative_to(directory).as_posix()
+            for p in sorted(folder.glob(f"obs_{index:04d}_*.png"))
+        ]
+
     for line_number, line in enumerate(_lines(trace), 1):
         if not line.strip():
             continue
@@ -84,6 +104,12 @@ def inspect_episode(directory: Path) -> dict:
         kinds[kind] += 1
         payload = event.get("payload", {})
         identity = (event.get("episode"), event.get("env_id", 0))
+        # A failed policy.act emits a decision error at the current observation index.
+        # Only an accepted decision increments the index and can have an after frame.
+        decision_error = (
+            kind == "decision" and bool(payload.get("error")) and "decision_kind" not in payload
+        )
+        turn: dict | None
         if kind == "decision":
             index = payload.get("index")
             turn = {
@@ -99,15 +125,17 @@ def inspect_episode(directory: Path) -> dict:
                 "findings": [],
                 "evidence_lines": [line_number],
             }
-            for label, frame_index in (
-                [("before", index - 1), ("after", index)] if isinstance(index, int) else []
-            ):
-                turn[label + "_rgb"] = [
-                    p.name for p in sorted(directory.glob(f"obs_{frame_index:04d}_*.png"))
-                ]
+            if isinstance(index, int):
+                turn["before_rgb"] = frames(identity[0], index if decision_error else index - 1)
+                turn["after_rgb"] = [] if decision_error else frames(identity[0], index)
             turns.append(turn)
-            current[identity] = turn
-        turn = current.get(identity)
+            if decision_error:
+                current.pop(identity, None)
+            else:
+                decision_count += 1
+                current[identity] = turn
+        else:
+            turn = current.get(identity)
         if turn is None:
             if kind in ("execution_error", "intervention"):
                 reason = str(payload.get("error") or payload.get("reason") or "")
@@ -133,15 +161,20 @@ def inspect_episode(directory: Path) -> dict:
                         "residual_rot_rad": payload.get("residual_rot_rad"),
                     }
                 )
-        if kind in ("execution_error", "intervention"):
+        if decision_error or kind in ("execution_error", "intervention"):
             reason = str(
                 payload.get("error") or payload.get("reason") or payload.get("message") or ""
             )
             signature = re.sub(r"\b\d+(?:\.\d+)?\b", "<n>", reason)
             errors[signature] += 1
-            turn["evidence_lines"].append(line_number)
+            if not decision_error:
+                turn["evidence_lines"].append(line_number)
             turn["findings"].append(
-                {"kind": kind, "reason": reason, "error_family": error_family(reason)}
+                {
+                    "kind": "decision_error" if decision_error else kind,
+                    "reason": reason,
+                    "error_family": error_family(reason),
+                }
             )
     result_path = directory / "result.json"
     result = json.loads(result_path.read_text()) if result_path.exists() else None
@@ -183,7 +216,7 @@ def inspect_episode(directory: Path) -> dict:
         if result and result.get("error")
         else None,
         "event_counts": dict(kinds),
-        "decision_count": len(turns),
+        "decision_count": decision_count,
         "malformed_trace_lines": malformed,
         "incomplete_trace": bool(malformed)
         or not any(kinds[k] for k in ("policy_end", "episode_end")),

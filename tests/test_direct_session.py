@@ -311,8 +311,14 @@ def test_rejected_motion_followed_by_done_is_not_a_terminal_error(tmp_path):
     assert result.error is None
     assert trace.events[-1].payload["error"] is None
     report = inspect_episode(folder)
+    assert report["decision_count"] == result.decisions
+    assert report["event_counts"]["decision"] == 2
+    failed, done = report["turns"]
+    assert failed["before_rgb"] == done["before_rgb"]
+    assert "obs_0000_scene.png" in failed["before_rgb"]
+    assert failed["after_rgb"] == []
+    assert failed["findings"][0]["reason"] == rejected.payload["error"]
     assert report["outcome_classification"] == "native_policy_failure"
-    done = report["turns"][-1]
     assert done["tool"] == "done"
     assert any(
         f["kind"] == "completion_claim_disagrees_with_native_outcome" for f in done["findings"]
