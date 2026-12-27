@@ -288,6 +288,7 @@ def run_episode(
         _record_turn(recorder, episode_id, policy, recorded_prompts, embodiment)
         collect_usage()
         consecutive_errors = 0
+        error = None
         decisions += 1
         if decision.note:
             notes.append(decision.note)
