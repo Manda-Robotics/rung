@@ -18,7 +18,9 @@ def _round(values, digits=4):
     return [round(float(v), digits) for v in np.asarray(values).reshape(-1)]
 
 
-def camera_geometry_text(frames, tcp: Pose | None = None, image_scale: float = 1.0) -> str:
+def camera_geometry_text(
+    frames, tcp: Pose | None = None, image_scale: float = 1.0, *, root_frame: str | None = None
+) -> str:
     """One paragraph per calibrated camera, in the robot-root frame the actions use.
 
     For each view: where the camera is, where it looks (optical axis, image right and
@@ -26,10 +28,8 @@ def camera_geometry_text(frames, tcp: Pose | None = None, image_scale: float = 1
     delivered resolution, and for a camera mounted on the hand its pose relative to the
     TCP. Uncalibrated views are named so the model knows they are view-only.
     """
-    lines = [
-        "CAMERA GEOMETRY (robot-root frame: +x forward across the table, +y robot's "
-        "left, +z up; OpenCV image axes: u right, v down; optical +z forward):"
-    ]
+    axes = root_frame or "robot-root frame: +x forward across the table, +y robot's left, +z up"
+    lines = [f"CAMERA GEOMETRY ({axes}; OpenCV image axes: u right, v down; optical +z forward):"]
     for frame in frames:
         if frame is None:
             continue

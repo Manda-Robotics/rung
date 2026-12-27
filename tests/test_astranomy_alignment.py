@@ -243,3 +243,12 @@ def test_faster_speed_caps_reach_the_target_and_stay_within_the_rig():
     target = p.act(emb.observe(), Feedback()).targets[0]
     assert target.max_lin_speed_mps == pytest.approx(min(0.3, emb.capabilities.max_lin_speed_mps))
     assert target.max_ang_speed_rps == pytest.approx(min(1.5, emb.capabilities.max_ang_speed_rps))
+
+
+def test_robodojo_camera_axes_match_its_action_frame():
+    from rung.adapters.robodojo.rig import RoboDojoCodec
+
+    root = RoboDojoCodec().capabilities.notes["root_frame"]
+    header = camera_geometry_text([], root_frame=root).splitlines()[0]
+    assert "facing +y" in header and "left is -x" in header
+    assert "+x forward" not in header

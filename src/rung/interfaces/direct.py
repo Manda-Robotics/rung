@@ -759,7 +759,10 @@ class DirectPolicy:
             blocks.append(
                 TextBlock(
                     camera_geometry_text(
-                        self._shown(observation, extra_views), observation.tcp, self.cfg.image_scale
+                        self._shown(observation, extra_views),
+                        observation.tcp,
+                        self.cfg.image_scale,
+                        root_frame=self.caps.notes.get("root_frame") if self.cfg.bimanual else None,
                     )
                 )
             )
