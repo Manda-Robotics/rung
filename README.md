@@ -87,6 +87,10 @@ rung inspect runs/astra --json
 Three decisions test the control loop. An unsolved scene returns exit 1.
 The same Direct workflow accepts an exact Gemini variant or Claude ID.
 
+All three subscription clients completed the [same simulated RoboDojo pickup](docs/robodojo-pickup/README.md)
+in separate graded episodes. See the [SSH instructions](deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
+to keep sign-ins on your workstation while Isaac Sim runs remotely.
+
 ### Claude Direct
 
 [Use Claude Code with your own subscription](docs/claude-direct.md) or select

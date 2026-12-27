@@ -2,8 +2,8 @@
 
 Two experimental routes share Rung's observation, action and receipt protocol.
 Both have offline tests, including a complete bimanual mock exchange. Claude Code
-has also driven the tabletop mock with live model decisions. Neither route
-has a verified live benchmark score. The DROID launcher has separate policy
+also completed a [graded RoboDojo pickup](robodojo-pickup/README.md) using the
+subscription route. The API route remains unverified on this task. The DROID launcher has separate policy
 selection and currently rejects Claude Direct.
 
 ## Choose who handles inference

@@ -45,9 +45,11 @@ A reached target only tells you that the arm reached a commanded pose.
 
 After the [RoboDojo motion check](../deploy/robodojo/README.md), choose
 [Claude](../configs/claude-robodojo.json), [Gemini](../configs/gemini-subscription-robodojo.json)
-or [Astra](../configs/astra-subscription-robodojo.json). The policy server itself
-needs the signed-in client on its PATH. Keep login directories on the user's
-machine. Rung does not transfer a desktop login to a remote host.
+or [Astra](../configs/astra-subscription-robodojo.json). Each completed a
+[graded simulator episode](robodojo-pickup/README.md). For a remote GPU,
+use the [SSH relay](../deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
+to keep logins on your workstation. For a local GPU, install the signed-in
+client on the policy server's PATH and run the following commands.
 
 ```sh
 rung plan --env robodojo --model gpt-6-astra --auth subscription --json
