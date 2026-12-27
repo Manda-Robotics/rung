@@ -245,6 +245,11 @@ class BimanualDriver:
                     self._step_setpoints(p)
                     p.steps_left -= 1
                     return
+                if not complete:
+                    # Drop the old destination on stall or timeout. If the policy stops
+                    # or selects another arm, a cleared obstacle must not resume motion.
+                    for g in p.goals:
+                        self.setpoints[g.arm] = obs.arms[g.arm].tcp
                 self.emb._offer((obs, stalled))
             self._pending = self.emb._next_pending()
             if self._pending is None:

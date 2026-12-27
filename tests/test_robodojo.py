@@ -410,3 +410,26 @@ def test_return_home_recovers_orientation_and_stops_on_stall():
         obs = codec.observation(sim.get_obs(), 0)
     assert not retreat.path
     assert quat_angle_between(obs.arms["right"].tcp.quat, initial.arms["right"].tcp.quat) < 0.08
+
+
+def test_blocked_target_does_not_resume_after_give_up():
+    sim = FakeRoboDojo(blocked={"right"}, image_size=(32, 24))
+    session = Scripted([rel("right", [0, 0, 0.05]), ("give_up", {"note": "n"})])
+    model = RungRoboDojoModel(
+        lambda emb: DirectPolicy(session, DirectConfig(bimanual=True)), return_home_on_done=True
+    )
+    model.reset()
+    for _ in range(90):
+        model.update_obs(sim.get_obs())
+        sim.take_action(model.get_action()[0])
+        if model.results:
+            break
+    assert model.results["episode-0000"].end_reason == EndReason.GAVE_UP
+    stopped = sim.ee["right"].copy()
+    sim.blocked.clear()
+    for _ in range(12):
+        model.update_obs(sim.get_obs())
+        sim.take_action(model.get_action()[0])
+    np.testing.assert_allclose(sim.ee["right"], stopped, atol=1e-6)
+    assert model.retreat.steps == 0
+    model.reset()
