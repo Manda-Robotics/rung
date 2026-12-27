@@ -133,7 +133,13 @@ whole path, including the policy server and the bimanual tools, with no key and 
 
 `status.json` has the episode's end reason, decisions, model calls and metered cost once the
 harness episode ends (`episode_done`); RoboDojo may end the episode first, on success. The task
-grade is RoboDojo's: look for the newest `_result.json` under `eval_result/`. Calls to a real
+grade comes from RoboDojo. Use `native_grade` in `status.json` to find the result for
+this run. The launcher assigns a unique `ROBODOJO_RUN_ID` unless one is supplied.
+It exits nonzero for a missing, stale, ambiguous or incomplete grade. A zero exit
+means evaluation finished. Check each native `success` separately. The Direct
+adapter raises the stock WebSocket action request timeout to at least 465 seconds
+to allow the subscription relay's 420-second inference window plus transport time.
+The ping timeout alone cannot extend an action request. Calls to a real
 model incur provider charges. `RUNG_MAX_CALLS` bounds them; an in-flight request still
 completes and is billed.
 

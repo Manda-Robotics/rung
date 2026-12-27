@@ -433,3 +433,74 @@ def test_blocked_target_does_not_resume_after_give_up():
     np.testing.assert_allclose(sim.ee["right"], stopped, atol=1e-6)
     assert model.retreat.steps == 0
     model.reset()
+
+
+@pytest.mark.parametrize("fails", [True, False])
+def test_direct_ws_timeout_is_scoped_to_action(monkeypatch, fails):
+    import runpy
+
+    play = runpy.run_path(str(ROOT / "deploy/robodojo/policy/deploy.py"))["eval_one_episode"]
+    monkeypatch.setenv("RUNG_POLICY", "direct")
+    config = types.SimpleNamespace(request_timeout_s=120)
+    seen = []
+
+    def call(func_name, **kwargs):
+        seen.append((func_name, config.request_timeout_s))
+        if func_name == "get_action" and fails:
+            raise TimeoutError
+        return [1]
+
+    client = types.SimpleNamespace(call=call, _client=types.SimpleNamespace(config=config))
+    env = types.SimpleNamespace(
+        is_episode_end=lambda: len(seen) == 3, get_obs=dict, take_action=lambda a: None
+    )
+    if fails:
+        with pytest.raises(TimeoutError):
+            play(env, client)
+    else:
+        play(env, client)
+    assert seen == [("reset", 120), ("update_obs", 120), ("get_action", 465)]
+    assert config.request_timeout_s == 120
+
+
+@pytest.mark.parametrize("scenario", ["missing", "stale", "partial", "fail", "pass"])
+def test_launcher_requires_own_fresh_native_grade(tmp_path, scenario):
+    import os
+    import subprocess
+
+    root = tmp_path / "RoboDojo"
+    policy = root / "XPolicyLab/policy/Rung"
+    policy.mkdir(parents=True)
+    env = tmp_path / "etc/profile.d"
+    env.mkdir(parents=True)
+    (env / "conda.sh").write_text("conda() { :; }")
+    conda = tmp_path / "conda"
+    conda.write_text('#!/bin/sh\necho "$WORK"\n')
+    conda.chmod(0o755)
+    grade = root / "eval_result/RoboDojo/task/Rung/robot/seed/job/_result.json"
+    grade.parent.mkdir(parents=True)
+    data = json.dumps({"eval_time": 1, "details": {"0": {"success": scenario == "pass"}}})
+    if scenario == "stale":
+        grade.write_text(data)
+        os.utime(grade, (1, 1))
+    if scenario == "partial":
+        data = "{}"
+    script = ":" if scenario in ("missing", "stale") else f"echo '{data}' > '{grade}'"
+    (policy / "eval.sh").write_text(script)
+    out = tmp_path / "out"
+    result = subprocess.run(
+        ["bash", ROOT / "deploy/robodojo/run.sh", "task"],
+        env=dict(
+            os.environ,
+            WORK=str(tmp_path),
+            RUNG_OUT=str(out),
+            ROBODOJO_RUN_ID="job",
+            EVAL_NUM="1",
+            PATH=f"{tmp_path}:{os.environ['PATH']}",
+        ),
+        check=False,
+    )
+    status = json.loads((out / "status.json").read_text())
+    assert (result.returncode == 0) == (scenario in ("fail", "pass"))
+    assert status["exit_code"] == result.returncode
+    assert status["state"] == ("failed" if result.returncode else "complete")
