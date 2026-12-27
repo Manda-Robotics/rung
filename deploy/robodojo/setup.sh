@@ -27,7 +27,15 @@ if [ ! -d RoboDojo ]; then
 fi
 cd RoboDojo
 if [ ! -f "$LOGS/install.done" ]; then
-  bash scripts/install.sh -i > "$LOGS/install.log" 2>&1
+  # Upstream --remote would replace all three gitlinks with moving branch heads.
+  sed 's/git submodule update --init --remote /git submodule update --init /' \
+    scripts/install.sh > scripts/install-rung.sh
+  bash scripts/install-rung.sh -i > "$LOGS/install.log" 2>&1
+  git submodule status > "$LOGS/submodules.txt"
+  if grep -q '^[-+U]' "$LOGS/submodules.txt"; then
+    echo "Submodules differ from the selected RoboDojo revision" >&2
+    exit 1
+  fi
   touch "$LOGS/install.done"
 fi
 if [ ! -f "$LOGS/assets.done" ]; then

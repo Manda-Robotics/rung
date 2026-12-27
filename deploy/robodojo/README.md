@@ -158,3 +158,33 @@ per policy server: `eval_batch` stays `false`.
 | "unknown dtype, size=0" from Omniverse | numpy 2 in the RoboDojo env; reinstall `numpy<2` and Rung with `--no-deps` |
 | An arm never moves and its receipts say `blocked` | cuRobo could not solve that pose. The receipt names the arm; the model sees it next turn |
 | The workspace sits below the arms | Table measurement fell back without depth: use env_cfg `arx_x5_rung`, not `arx_x5` |
+
+### Keeping subscription clients on your workstation
+
+For a single episode on a trusted GPU host with a verified SSH alias, use a fresh
+private mailbox and a matching profile on both sides. The worker stores model
+requests, including camera frames. Keep the workstation connected throughout.
+On the worker, from the Rung checkout, run
+
+```bash
+export RUNG_PROFILE="$PWD/configs/claude-robodojo.json"
+export RUNG_RELAY_DIR=/workspace/pickup-01
+export RUNG_OUT=/workspace/out/pickup-01
+bash deploy/robodojo/run.sh general_pickup direct
+```
+
+On the signed-in workstation, from the same revision, run
+
+```bash
+python deploy/robodojo/relay.py dojo-host /workspace/pickup-01 \
+  configs/claude-robodojo.json runs/pickup-01
+```
+
+Use the same fresh paths and matching profiles for each pair of commands.
+Gemini and Astra use `gemini-subscription-robodojo.json` and
+`astra-subscription-robodojo.json`. The client checks the local model and effort,
+saves each request before submitting it and can redeliver saved replies after
+a disconnect. An interrupted submission with no saved reply fails closed.
+Stop the relay when the evaluator exits, even if fewer than 12 calls were used.
+Only RoboDojo's fresh `_result.json` determines success. Preserve that file,
+video, configuration and traces outside the worker before cleanup.

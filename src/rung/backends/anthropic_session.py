@@ -38,6 +38,7 @@ class ToolSession(SessionLedger):
                 provider
             ]
             self.client = None
+            self.subscription_relay = None
         elif auth == "api" and provider == "anthropic":
             key = api_key or os.environ.get("ANTHROPIC_API_KEY")
             if not key:
@@ -98,6 +99,8 @@ class ToolSession(SessionLedger):
             raw = (
                 self.client.create(**request, timeout=self.timeout_s)
                 if self.client is not None
+                else self.subscription_relay(request, self.timeout_s, self.turn)
+                if self.subscription_relay is not None
                 else claude_code.complete(request, self.timeout_s, self.turn)
                 if self.vendor == "anthropic"
                 else subscription_rpc.complete(self.vendor, request, self.timeout_s, self.turn)

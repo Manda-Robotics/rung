@@ -52,6 +52,12 @@ class Model(ModelTemplate):
                 profile, horizon_s=horizon, max_calls=calls, trace_root=self.out / "model"
             )
 
+            if os.environ.get("RUNG_RELAY_DIR"):
+                from rung.adapters.robodojo.relay import Mailbox
+
+                if getattr(policy.session, "auth", None) != "subscription":
+                    raise ValueError("RUNG_RELAY_DIR requires subscription auth")
+                policy.session.subscription_relay = Mailbox(Path(os.environ["RUNG_RELAY_DIR"]))
             self.transport = getattr(policy.session, "transport", None)
             return policy
 
