@@ -90,6 +90,13 @@ rung-inspect runs/first --out runs/first/inspection.json
 `rung-inspect` reads existing traces and indexes decisions, errors and related frames.
 It does not run a policy or grade a task.
 
+The report's `decision_count` counts accepted policy decisions, including `done`
+and moves that the adapter later blocks. `event_counts.decision` and `turns` also
+include failed policy calls. A `decision_error` finding points to the input frame
+used for that call. The failed call has no after frame and consumes no decision.
+Frame paths are relative to the inspected directory. For a CLI run, each path
+includes the episode ID so that retries from different episodes stay separate.
+
 ## Next steps
 
 - Try the [remote API example](../examples/README.md#try-a-provisioned-rung-api) with a

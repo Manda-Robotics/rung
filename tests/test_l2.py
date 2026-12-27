@@ -179,6 +179,7 @@ def test_a_reply_with_no_tool_call_is_fed_back_and_retried():
     )
     result = run_episode(emb, policy, task="t")
     assert result.success
+    assert result.error is None
     assert "could not be used" in policy.prompts[1]
 
 
