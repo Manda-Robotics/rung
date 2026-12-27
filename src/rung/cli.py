@@ -37,7 +37,12 @@ from pathlib import Path
 from rung import __version__
 from rung.backends.prices import VERSION as PRICES_VERSION
 from rung.contracts.trace import RunProvenance, TraceWriter
-from rung.direct_profile import DirectProfile, build_direct_policy, load_profile
+from rung.direct_profile import (
+    DirectProfile,
+    build_direct_policy,
+    load_profile,
+    validate_direct_route,
+)
 from rung.executor import Executor
 from rung.factory import VENDORS, build_backend, build_grounding
 from rung.grasp import AnalyticGraspPlanner
@@ -145,6 +150,14 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.episodes < 1:
         ap.error("--episodes must be at least 1")
+
+    if args.policy == "direct":
+        if not args.model:
+            ap.error("--policy direct needs --model (fake needs no API key)")
+        try:
+            validate_direct_route(args.model, args.vendor)
+        except ValueError as exc:
+            ap.error(str(exc))
 
     scenes = sorted(SCENES) if args.all else [args.scene]
     limits = Limits(

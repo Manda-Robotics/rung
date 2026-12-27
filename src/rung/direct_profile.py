@@ -152,6 +152,19 @@ class FakeClient:
         self.interactions = interactions
 
 
+def validate_direct_route(model: str, vendor: str | None = None) -> None:
+    """Reject unsupported routes before constructing a transport."""
+    if model == FAKE_MODEL and vendor is None:
+        return
+    if vendor not in (None, "gemini") or not model.startswith("gemini-"):
+        raise ValueError(
+            f"unsupported Direct route for vendor {vendor or 'auto'} and model {model!r}. "
+            "Use a supported Gemini model or --model fake without --vendor."
+        )
+    if model not in PRICES:
+        raise ValueError(f"no price on record for {model}; refusing to meter blind")
+
+
 def build_direct_policy(
     profile: DirectProfile,
     *,
@@ -163,10 +176,11 @@ def build_direct_policy(
     """A fresh DirectPolicy for one episode over the paid Gemini API, or the fake.
 
     ``profile.model == "fake"`` uses the scripted endpoint and needs no key; a bimanual
-    profile gets the two-arm script. Any other
+    profile gets the two-arm script. A supported Gemini
     model goes to the Gemini API with ``api_key`` or ``GEMINI_API_KEY`` from the
     environment, and must have a price on record in ``rung.backends.prices``.
     """
+    validate_direct_route(profile.model)
     if profile.model == FAKE_MODEL:
         session = GeminiSession(
             "fake-" + DEFAULT_MODEL,
@@ -182,8 +196,6 @@ def build_direct_policy(
             trace_dir=trace_dir,
         )
     else:
-        if profile.model not in PRICES:
-            raise ValueError(f"no price on record for {profile.model}; refusing to meter blind")
         session = GeminiSession(
             profile.model,
             token_prices(profile.model),
