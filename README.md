@@ -71,7 +71,23 @@ The core depends on NumPy and Pillow. Install optional extras for your workflow:
 The Claude, Gemini and OpenAI Direct API profiles use REST and need no SDK extra. This is an early release;
 pin a commit or release when building on its APIs.
 
-## Claude Direct
+## Run Claude, Gemini or Astra with a subscription
+
+[Choose a signed-in client](docs/subscriptions.md) on the policy machine.
+Check available Gemini and Astra models, then run one on the CPU tabletop mock.
+This uses your subscription quota and sends synthetic images to the provider.
+
+```sh
+rung models --subscription gemini --json
+rung models --subscription astra --json
+rung run --policy direct --auth subscription --model gpt-6-astra --effort low --max-decisions 3 --out runs/astra
+rung inspect runs/astra --json
+```
+
+Three decisions test the control loop. An unsolved scene returns exit 1.
+The same Direct workflow accepts an exact Gemini variant or Claude ID.
+
+### Claude Direct
 
 [Use Claude Code with your own subscription](docs/claude-direct.md) or select
 the Anthropic Messages API explicitly. Both routes are experimental on the
@@ -84,7 +100,7 @@ rung plan --env mock --model claude-opus-5 --auth subscription --json
 ```
 
 Check the exact model ID available to your account. Subscription mode never
-falls back to a paid API key. Live execution still needs provider qualification.
+falls back to a paid API key. See the subscription guide for the scope of the live checks.
 
 ## Quickstart
 

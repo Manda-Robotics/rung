@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
-from rung.backends.anthropic_session import AnthropicSession
+from rung.backends.anthropic_session import AnthropicSession, ToolSession
 from rung.backends.gemini_session import GeminiSession
 from rung.backends.native_session import TokenPrices
 from rung.backends.openai_session import OpenAISession
@@ -178,6 +178,18 @@ def validate_direct_route(model: str, vendor: str | None = None, *, auth: str | 
             f"unsupported Direct route for vendor {vendor or 'auto'} and model {model!r}. "
             "Run rung models for supported IDs."
         )
+    if auth == "subscription" and provider == "gemini":
+        if not re.fullmatch(r"gemini-[a-z0-9.-]+-(?:low|medium|high|xhigh|max|none)", model):
+            raise ValueError(
+                "Use an exact model variant from agy models, including its effort suffix."
+            )
+        return provider
+    if (
+        auth == "subscription"
+        and provider == "openai"
+        and not re.fullmatch(r"gpt-[0-9.]+-astra", model)
+    ):
+        raise ValueError("Expected an exact GPT Astra model ID.")
     # The CLI reports a per-request estimate even for IDs newer than our API price table.
     if (
         provider == "anthropic"
@@ -193,7 +205,7 @@ def validate_direct_route(model: str, vendor: str | None = None, *, auth: str | 
 def direct_auth(provider, auth):
     if auth is None:
         auth = "offline" if provider == "fake" else "api"
-    if (provider == "anthropic" and auth == "subscription") or auth == (
+    if (provider in ("gemini", "anthropic", "openai") and auth == "subscription") or auth == (
         "offline" if provider == "fake" else "api"
     ):
         return auth
@@ -223,6 +235,17 @@ def build_direct_policy(
             ),
             effort=profile.effort,
             max_tokens=profile.max_tokens,
+            trace_dir=trace_dir,
+        )
+    elif auth == "subscription" and provider != "anthropic":
+        session = ToolSession(
+            profile.model,
+            None,
+            auth=auth,
+            provider=provider,
+            api_key=api_key,
+            effort=profile.effort,
+            timeout_s=profile.timeout_s,
             trace_dir=trace_dir,
         )
     elif provider == "anthropic":

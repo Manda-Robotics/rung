@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--auth",
         choices=["offline", "api", "subscription"],
-        help="Direct only. Subscription requires Claude Code.",
+        help="Direct only. Use Claude Code, Antigravity or Codex for subscriptions.",
     )
     ap.add_argument("--vendor", choices=sorted(BACKENDS))
     ap.add_argument("--effort", help="low, medium, high; swept on validation tasks only")
@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int)
     ap.add_argument("--out", help="directory for traces, recordings and provenance")
     ap.add_argument("--max-decisions", type=int, default=25)
-    ap.add_argument("--max-dollars", type=float, default=2.0)
+    ap.add_argument("--max-dollars", type=float, default=None)
     ap.add_argument("--horizon", type=float, default=180.0)
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
@@ -190,9 +190,21 @@ def main(argv: list[str] | None = None) -> int:
             requested_auth = args.auth if args.auth is not None else profile_auth
             provider = validate_direct_route(args.model, args.vendor, auth=requested_auth)
             args.auth = direct_auth(provider, requested_auth)
+            if args.auth == "subscription" and provider == "gemini":
+                level = args.model.rsplit("-", 1)[1]
+                if args.effort and args.effort != level:
+                    ap.error("Gemini --effort must match the model suffix")
+                args.effort = level
         except (ValueError, OSError) as exc:
             ap.error(str(exc))
 
+    tokens_only = args.auth == "subscription" and provider in ("gemini", "openai")
+    if tokens_only and args.max_dollars is not None:
+        ap.error(
+            "Subscription client reports tokens only. Use --max-decisions instead of --max-dollars."
+        )
+    if args.max_dollars is None:
+        args.max_dollars = 2.0
     scenes = sorted(SCENES) if args.all else [args.scene]
     limits = Limits(
         horizon_s=args.horizon,
@@ -232,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
                 episode_seed=seed,
             )
             results.append(result)
-            if args.auth == "subscription":
+            if args.auth == "subscription" and not tokens_only:
                 print("Claude Code cost is an estimate. Actual charges are unverified.")
             if result.error and args.policy == "direct":
                 print(f"rung: {result.error}", file=sys.stderr)
@@ -252,10 +264,13 @@ def main(argv: list[str] | None = None) -> int:
 
     solved = sum(r.success for r in results)
     spent = sum(r.usage.dollars for r in results)
+    cost_label = "subscription (tokens only)" if tokens_only else f"${spent:.3f}"
+    if failed_call:
+        cost_label = "cost unknown"
     decisions = sum(r.decisions for r in results)
     print(
         f"\n{solved}/{len(results)} episodes solved, {decisions} model decisions, "
-        f"${spent:.3f}, {sum(r.wall_seconds for r in results):.0f} s wall"
+        f"{cost_label}, {sum(r.wall_seconds for r in results):.0f} s wall"
     )
 
     if out:
@@ -283,9 +298,14 @@ def main(argv: list[str] | None = None) -> int:
                 "completed_results": len(results),
                 "interrupted": failed_call,
                 "solved": solved,
-                "dollars": spent,
+                "dollars": None if tokens_only or failed_call else spent,
+                "transport": getattr(getattr(policy, "session", None), "transport", None),
                 "auth": args.auth,
-                "cost_basis": "cli_estimate" if args.auth == "subscription" else "price_table",
+                "cost_basis": "subscription_tokens"
+                if tokens_only
+                else "cli_estimate"
+                if args.auth == "subscription"
+                else "price_table",
             },
         ).write(out / "provenance.json")
         (out / "results.json").write_text(

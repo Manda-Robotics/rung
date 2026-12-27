@@ -98,9 +98,13 @@ class Model(ModelTemplate):
                     "end_reason": r.end_reason.value,
                     "decisions": r.decisions,
                     "model_calls": r.usage.calls,
-                    "usd": r.usage.dollars,
+                    "usd": None
+                    if r.usage.subscription_calls or r.usage.unknown_cost_calls
+                    else r.usage.dollars,
                     "unknown_cost_calls": r.usage.unknown_cost_calls,
-                    "cost_basis": "cli_estimate"
+                    "cost_basis": "subscription_tokens"
+                    if self.transport in ("agy", "codex")
+                    else "cli_estimate"
                     if self.transport == "claude-code"
                     else "price_table",
                     "transport": self.transport,

@@ -103,6 +103,8 @@ not try to solve the task, so RoboDojo grades it a failure.
 
 ## 3. Run one episode with a model
 
+For all three [subscription profiles](../../docs/subscriptions.md), sign in on the policy host.
+
 For the experimental Claude API and Claude Code routes see [Claude Direct](../../docs/claude-direct.md).
 
 The documented live example uses Gemini. For an experimental OpenAI route,

@@ -46,7 +46,7 @@ def test_discovery(capsys, monkeypatch):
         ("--env real --robot g1 --model gemini-4-argon", "unsupported_environment"),
         ("--env robodojo --robot yam --model fake", "robot_mismatch"),
         ("--env robolab --model fake", "unsupported_model"),
-        ("--env mock --model gpt-6-astra --auth subscription", "unsupported_auth"),
+        ("--env robolab --model gpt-6-astra --auth subscription", "unsupported_auth"),
         ("--env mock --model gpt-6-astra", "missing_credential"),
         ("--env mock --model gpt-unknown", "unsupported_model"),
         ("--env mock --model gpt-6-astra --vendor gemini", "unsupported_model"),

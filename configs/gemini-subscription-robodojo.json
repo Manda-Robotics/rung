@@ -1,0 +1,19 @@
+{
+  "description": "Experimental gemini subscription Direct profile for RoboDojo. Requires sign-in on the policy host.",
+  "model": "gemini-helium-low",
+  "effort": "low",
+  "max_tokens": 8192,
+  "timeout_s": 900,
+  "direct_config": {
+    "bimanual": true,
+    "motion_tools": "relative",
+    "max_speed_mps": 0.25,
+    "timeout_s": 8,
+    "table_projection": true,
+    "stereo_triangulation": true,
+    "camera_geometry_prompt": true,
+    "action_sequence": true,
+    "terminal_tools": true
+  },
+  "auth": "subscription"
+}

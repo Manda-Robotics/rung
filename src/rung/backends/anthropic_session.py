@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from rung.backends import claude_code
+from rung.backends import claude_code, subscription_rpc
 from rung.backends.anthropic import _block
 from rung.backends.base import BackendError, ModelResponse, ToolCall
 from rung.backends.native_http import NativeHTTP
@@ -13,7 +13,7 @@ from rung.backends.native_session import SessionLedger
 from rung.policy import ModelUsage
 
 
-class AnthropicSession(SessionLedger):
+class ToolSession(SessionLedger):
     vendor = "anthropic"
 
     def __init__(
@@ -22,6 +22,7 @@ class AnthropicSession(SessionLedger):
         prices,
         *,
         auth="api",
+        provider="anthropic",
         api_key=None,
         trace_dir=None,
         max_tokens=8192,
@@ -30,11 +31,14 @@ class AnthropicSession(SessionLedger):
     ):
         self.model, self.prices, self.trace_dir = model, prices, trace_dir
         self.max_tokens, self.effort, self.timeout_s = max_tokens, effort, timeout_s
+        self.vendor = provider
         self.auth = auth
         if auth == "subscription" and api_key is None:
-            self.transport = "claude-code"
+            self.transport = {"anthropic": "claude-code", "openai": "codex", "gemini": "agy"}[
+                provider
+            ]
             self.client = None
-        elif auth == "api":
+        elif auth == "api" and provider == "anthropic":
             key = api_key or os.environ.get("ANTHROPIC_API_KEY")
             if not key:
                 raise ValueError("Anthropic API credential missing. Set ANTHROPIC_API_KEY.")
@@ -44,7 +48,7 @@ class AnthropicSession(SessionLedger):
                 {"x-api-key": key, "anthropic-version": "2023-06-01"},
             )
         else:
-            raise ValueError("Invalid Claude authentication or conflicting API key")
+            raise ValueError("Invalid subscription authentication or conflicting API key")
         self.reset()
 
     def resolve(self, receipts):
@@ -95,9 +99,11 @@ class AnthropicSession(SessionLedger):
                 self.client.create(**request, timeout=self.timeout_s)
                 if self.client is not None
                 else claude_code.complete(request, self.timeout_s, self.turn)
+                if self.vendor == "anthropic"
+                else subscription_rpc.complete(self.vendor, request, self.timeout_s, self.turn)
             )
             if identity != (self.session_id, self.turn):
-                raise BackendError("Stale Claude response after reset")
+                raise BackendError("Stale policy response after reset")
             return self._accept(raw, history, tools, time.monotonic() - start)
         except Exception as exc:
             self._write(
@@ -108,11 +114,11 @@ class AnthropicSession(SessionLedger):
     def _accept(self, raw, history, tools, latency):
         if raw.get("model") != self.model or raw.get("stop_reason") != "tool_use":
             raise BackendError(
-                "Claude returned a mismatched model, refusal or incomplete tool turn"
+                "Provider returned a mismatched model, refusal or incomplete tool turn"
             )
         calls = [b for b in raw["content"] if b["type"] == "tool_use"]
         if len(calls) != 1:
-            raise BackendError("Expected one Claude tool call")
+            raise BackendError("Expected one policy tool call")
         item = calls[0]
         if (
             not isinstance(item.get("id"), str)
@@ -126,7 +132,7 @@ class AnthropicSession(SessionLedger):
                 for b in m["content"]
             )
         ):
-            raise BackendError("Invalid or repeated Claude tool call")
+            raise BackendError("Invalid or repeated policy tool call")
         json.dumps(item["input"], allow_nan=False)
         call = ToolCall(item["name"], item["input"], item["id"])
         u = raw["usage"]
@@ -136,9 +142,9 @@ class AnthropicSession(SessionLedger):
             u.get("cache_creation_input_tokens", 0),
         )
         if any(type(n) is not int or n < 0 for n in (inp, out, cached, created)):
-            raise BackendError("Invalid Claude usage")
+            raise BackendError("Invalid usage")
         if self.client is None:
-            cost = raw["estimate"]
+            cost = raw["estimate"] if self.vendor == "anthropic" else 0.0
         else:
             if created:
                 raise BackendError("Unexpected Claude cache write with no price")
@@ -149,6 +155,7 @@ class AnthropicSession(SessionLedger):
             output_tokens=out,
             cached_tokens=cached,
             dollars=cost,
+            subscription_calls=int(self.transport in ("codex", "agy")),
             calls=1,
             latency_s=latency,
         )
@@ -161,3 +168,7 @@ class AnthropicSession(SessionLedger):
         return ModelResponse(
             tool_calls=[call], usage=usage, stop_reason="tool_use", raw={"model": self.model}
         )
+
+
+class AnthropicSession(ToolSession):
+    """Native Messages or the locally signed-in Claude Code client."""

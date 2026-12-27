@@ -31,8 +31,13 @@ and current rates separately. The RoboLab launcher has its own explicit prices
 file. OpenAI profile routing has offline test coverage. Live availability of
 specific model IDs and success on a given robot require separate verification.
 
+For [subscription execution](subscriptions.md) preserve `--auth subscription`.
+Query `rung models --subscription gemini --json` or `rung models --subscription astra --json`
+on the policy host. Both commands query a client catalog without inference. Stop if
+the requested ID is unavailable. Use decision limits on these token-metered routes.
+
 For [Claude Direct](claude-direct.md) on the tabletop mock or RoboDojo, request
-the exact model ID and choose `--auth subscription` or `--auth api`. Only the
+the exact model ID and choose `--auth subscription` or `--auth api`. The Claude
 subscription route can request a newer Claude ID outside the price catalog.
 The local CLI must report that exact model and a usage estimate. Stop on
 mismatch or login failure. The DROID launcher does not accept Claude Direct.

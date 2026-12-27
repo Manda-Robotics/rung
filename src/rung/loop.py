@@ -93,10 +93,17 @@ class EpisodeResult:
     error: str | None = None
 
     def summary(self) -> str:
+        cost = (
+            "subscription (tokens only)"
+            if self.usage.subscription_calls
+            else f"${self.usage.dollars:.3f}"
+        )
+        if self.usage.unknown_cost_calls:
+            cost = "cost unknown"
         mark = "ungraded" if self.success is None else ("success" if self.success else "failure")
         return (
             f"{self.task} [{self.interface}/{self.policy}] {mark} after {self.decisions} "
-            f"decisions, {self.sim_seconds:.0f} s sim, ${self.usage.dollars:.3f}, "
+            f"decisions, {self.sim_seconds:.0f} s sim, {cost}, "
             f"ended by {self.end_reason.value}"
         )
 

@@ -1,7 +1,8 @@
 # Claude Direct on the tabletop mock and RoboDojo
 
 Two experimental routes share Rung's observation, action and receipt protocol.
-Both have offline tests, including a complete bimanual mock exchange. Neither
+Both have offline tests, including a complete bimanual mock exchange. Claude Code
+has also driven the tabletop mock with live model decisions. Neither route
 has a verified live benchmark score. The DROID launcher has separate policy
 selection and currently rejects Claude Direct.
 

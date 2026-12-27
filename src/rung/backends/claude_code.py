@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -52,6 +53,20 @@ def check_subscription():
     return "signed_in_unverified"
 
 
+def parse_action(text):
+    """Allow a single fenced object, never extract actions from mixed prose."""
+    fence = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```\s*", text, re.DOTALL)
+    action = json.loads(fence.group(1) if fence else text)
+    if (
+        not isinstance(action, dict)
+        or set(action) != {"name", "arguments"}
+        or not isinstance(action["name"], str)
+        or not isinstance(action["arguments"], dict)
+    ):
+        raise ValueError("Expected one action")
+    return action
+
+
 def _parse(result, model, turn):
     try:
         events = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
@@ -68,19 +83,28 @@ def _parse(result, model, turn):
             )
         if set(final["modelUsage"]) != {model}:
             raise BackendError("Claude Code model identity mismatch. No action accepted.")
-        if any(
-            b.get("type") == "tool_use"
+        calls = [
+            b
             for e in events
             if e.get("type") == "assistant"
             for b in e["message"]["content"]
+            if b.get("type") == "tool_use"
+        ]
+        if calls and (
+            len(calls) != 1
+            or calls[0].get("name") != "StructuredOutput"
+            or not final.get("structured_output")
         ):
             raise BackendError("Unexpected Claude Code tool invocation.")
         cost = final["total_cost_usd"]
         if type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0:
             raise ValueError
-        action = json.loads(final["result"])
-        if set(action) != {"name", "arguments"} or not isinstance(action["arguments"], dict):
-            raise ValueError
+        if final.get("structured_output") is not None:
+            action = parse_action(json.dumps(final["structured_output"]))
+            if calls and calls[0].get("input") != action:
+                raise BackendError("Claude structured action mismatch.")
+        else:
+            action = parse_action(final["result"])
         return {
             "model": model,
             "stop_reason": "tool_use",
@@ -99,8 +123,7 @@ def _parse(result, model, turn):
         raise BackendError("Invalid Claude Code response. No action accepted.") from None
 
 
-def complete(request, timeout, turn):
-    check_subscription()
+def action_content(request):
     # The unmodified client owns login and inference. Robot commands are data only.
     instruction = {
         "policy": request["system"],
@@ -114,6 +137,12 @@ def complete(request, timeout, turn):
         {"type": "text", "text": json.dumps(instruction, allow_nan=False)},
         *(b for b in current if b["type"] != "tool_result"),
     ]
+    return content
+
+
+def complete(request, timeout, turn):
+    check_subscription()
+    content = action_content(request)
     message = {"type": "user", "message": {"role": "user", "content": content}}
     result = _invoke(
         [
@@ -122,6 +151,25 @@ def complete(request, timeout, turn):
             request["model"],
             "--effort",
             request["output_config"]["effort"],
+            "--system-prompt",
+            "You are the decision component of a robot control loop. "
+            "Read the supplied policy, images, receipts and action schemas. "
+            'Return exactly one JSON object {"name":"tool_name","arguments":{...}}. '
+            "Stop immediately at its closing brace. Never generate observations, "
+            "user messages, tool results, future actions, markdown or commentary. "
+            "Only the robot can report the outcome of an action.",
+            "--json-schema",
+            json.dumps(
+                {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string", "enum": [t["name"] for t in request["tools"]]},
+                        "arguments": {"type": "object", "additionalProperties": True},
+                    },
+                    "required": ["name", "arguments"],
+                    "additionalProperties": False,
+                }
+            ),
             "--tools",
             "",
             "--no-session-persistence",

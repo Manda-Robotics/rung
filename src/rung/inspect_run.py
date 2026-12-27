@@ -29,6 +29,7 @@ def summarize(root: Path):
     notes = provenance.get("notes") or {}
     return {
         "auth": notes.get("auth"),
+        "transport": notes.get("transport"),
         "cost_basis": notes.get("cost_basis"),
         "interrupted": notes.get("interrupted", False),
         "schema_version": 1,

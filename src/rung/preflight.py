@@ -9,7 +9,10 @@ import platform
 import shutil
 
 from rung import __version__
+from rung.backends import subscription_rpc
+from rung.backends.base import BackendError
 from rung.backends.prices import PRICES
+from rung.backends.subscription_rpc import CLIENTS
 from rung.direct_profile import DIRECT_PROVIDERS, FAKE_MODEL, direct_auth, validate_direct_route
 
 KEYS = {
@@ -48,7 +51,7 @@ def models():
             "provider": validate_direct_route(model),
             "auth": "offline" if model == FAKE_MODEL else "api",
             "auth_modes": ["api", "subscription"]
-            if model.startswith("claude-")
+            if model.startswith("claude-") or model.endswith("-astra")
             else [direct_auth(validate_direct_route(model), None)],
         }
         for model in ids
@@ -93,11 +96,16 @@ def plan(args):
         return block("unsupported_auth", str(exc))
     result["auth"] = auth
     if auth == "subscription":
-        if not shutil.which("claude"):
-            return block("missing_client", "Install Claude Code and run claude auth login.")
+        if args.env == "robolab":
+            return block(
+                "unsupported_auth",
+                "The separate RoboLab launcher does not use this subscription adapter.",
+            )
+        if not shutil.which(CLIENTS[provider]):
+            return block("missing_client", f"Install {CLIENTS[provider]} and sign in first.")
         result["requires_login_check"] = True
         result["model_in_catalog"] = args.model in PRICES
-        result["cost_basis"] = "cli_estimate"
+        result["cost_basis"] = "cli_estimate" if provider == "anthropic" else "subscription_tokens"
     elif not offline:
         result["credential_names"] = KEYS[provider]
         if not credentials(provider):
@@ -130,6 +138,12 @@ def main(argv):
     command = argv[0]
     parser = argparse.ArgumentParser(prog=f"rung {command}", description=__doc__)
     parser.add_argument("--json", action="store_true", help="emit compact versioned JSON")
+    if command == "models":
+        parser.add_argument(
+            "--subscription",
+            choices=("gemini", "astra"),
+            help="Query the signed-in client catalog, without inference",
+        )
     if command == "doctor":
         parser.add_argument(
             "--check-claude",
@@ -148,7 +162,6 @@ def main(argv):
         report.update(plan(args))
     elif command == "doctor":
         if args.check_claude:
-            from rung.backends.base import BackendError
             from rung.backends.claude_code import check_subscription
 
             try:
@@ -157,9 +170,36 @@ def main(argv):
                 report.update(status="blocked", code="login_required", next=str(exc))
         report.update(
             python=platform.python_version(),
+            installed_clients={cli: bool(shutil.which(cli)) for cli in CLIENTS.values()},
             credential_present={p: credentials(p) for p in KEYS},
             live_verified=False,
         )
+    elif command == "models" and args.subscription:
+        provider = "gemini" if args.subscription == "gemini" else "openai"
+        report.update(provider=provider, live_verified=False, auth="subscription")
+        try:
+            with subscription_rpc.client(provider, 20) as rpc:
+                ids = (
+                    subscription_rpc.gemini(rpc, None, None)
+                    if provider == "gemini"
+                    else subscription_rpc.astra(rpc, None, None, None)
+                )
+            supported = []
+            for model in ids:
+                try:
+                    validate_direct_route(model, provider, auth="subscription")
+                except ValueError:
+                    continue
+                supported.append({"model": model, "auth": "subscription", "provider": provider})
+            if not supported:
+                raise BackendError("No matching subscription models")
+            report.update(models=supported)
+        except (BackendError, OSError, ValueError, TypeError, KeyError, AttributeError):
+            report.update(
+                status="blocked",
+                code="catalog_unavailable",
+                next=f"Check {CLIENTS[provider]} login, version and model availability.",
+            )
     elif command == "models":
         report.update(models=models(), live_verified=False)
     else:
