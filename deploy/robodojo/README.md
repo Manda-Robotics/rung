@@ -103,6 +103,8 @@ not try to solve the task, so RoboDojo grades it a failure.
 
 ## 3. Run one episode with a model
 
+For the experimental Claude API and Claude Code routes see [Claude Direct](../../docs/claude-direct.md).
+
 The documented live example uses Gemini. For an experimental OpenAI route,
 copy the bimanual JSON profile, change its model to a priced GPT ID listed by
 `rung models`, set `RUNG_PROFILE` to the absolute path and configure

@@ -47,6 +47,7 @@ from rung.contracts.trace import RunProvenance, TraceWriter
 from rung.direct_profile import (
     DirectProfile,
     build_direct_policy,
+    direct_auth,
     load_profile,
     validate_direct_route,
 )
@@ -99,6 +100,7 @@ def build_policy(args, embodiment):
             raise SystemExit("--policy direct needs --model (fake needs no API key)")
         profile = load_profile(args.profile) if args.profile else DirectProfile()
         profile.model = args.model
+        profile.auth = args.auth
         if args.effort:
             profile.effort = args.effort
         return build_direct_policy(profile)
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         "--policy",
         default="scripted",
         choices=["scripted", "random", "l0", "l2", "direct"],
-        help="which rung: direct moves the gripper through tools over a native Gemini or OpenAI "
+        help="direct moves the gripper through tools over a Claude, Gemini or OpenAI "
         "session, l0 names poses and does its own metric reasoning, l2 names "
         "objects and primitives and the harness supplies the geometry. scripted and "
         "random are references, not policies under test.",
@@ -149,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--profile",
         help="direct only: JSON profile with model settings and DirectConfig fields",
+    )
+    ap.add_argument(
+        "--auth",
+        choices=["offline", "api", "subscription"],
+        help="Direct only. Subscription requires Claude Code.",
     )
     ap.add_argument("--vendor", choices=sorted(BACKENDS))
     ap.add_argument("--effort", help="low, medium, high; swept on validation tasks only")
@@ -168,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.policy in ("scripted", "random") and (args.model or args.vendor or args.profile):
         ap.error("Reference policies ignore model settings. Choose --policy direct, l0 or l2.")
+    if args.policy != "direct" and (args.auth or args.profile):
+        ap.error("--auth and --profile require --policy direct")
     if args.episodes < 1:
         ap.error("--episodes must be at least 1")
 
@@ -175,8 +184,13 @@ def main(argv: list[str] | None = None) -> int:
         if not args.model:
             ap.error("--policy direct needs --model (fake needs no API key)")
         try:
-            validate_direct_route(args.model, args.vendor)
-        except ValueError as exc:
+            profile_auth = load_profile(args.profile).auth if args.profile else None
+            if args.auth is not None and profile_auth is not None and args.auth != profile_auth:
+                ap.error("Conflicting profile and CLI auth modes")
+            requested_auth = args.auth if args.auth is not None else profile_auth
+            provider = validate_direct_route(args.model, args.vendor, auth=requested_auth)
+            args.auth = direct_auth(provider, requested_auth)
+        except (ValueError, OSError) as exc:
             ap.error(str(exc))
 
     scenes = sorted(SCENES) if args.all else [args.scene]
@@ -191,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     recorder = Recorder(out / "episodes") if out else None
 
     results: list[EpisodeResult] = []
+    failed_call = False
     for scene in scenes:
         for episode in range(args.episodes):
             embodiment = SCENES[scene]()
@@ -217,10 +232,23 @@ def main(argv: list[str] | None = None) -> int:
                 episode_seed=seed,
             )
             results.append(result)
+            if args.auth == "subscription":
+                print("Claude Code cost is an estimate. Actual charges are unverified.")
+            if result.error and args.policy == "direct":
+                print(f"rung: {result.error}", file=sys.stderr)
             if not args.quiet:
                 print(result.summary())
                 for note in result.notes:
                     print(f"    {note}")
+
+            if args.policy == "direct" and result.usage.unknown_cost_calls:
+                print(
+                    "Call failed or cost unknown. Stopping batch without fallback.", file=sys.stderr
+                )
+                failed_call = True
+                break
+        if failed_call:
+            break
 
     solved = sum(r.success for r in results)
     spent = sum(r.usage.dollars for r in results)
@@ -252,14 +280,20 @@ def main(argv: list[str] | None = None) -> int:
             notes={
                 "scenes": scenes,
                 "episodes_per_scene": args.episodes,
+                "completed_results": len(results),
+                "interrupted": failed_call,
                 "solved": solved,
                 "dollars": spent,
+                "auth": args.auth,
+                "cost_basis": "cli_estimate" if args.auth == "subscription" else "price_table",
             },
         ).write(out / "provenance.json")
         (out / "results.json").write_text(
             json.dumps([r.summary() for r in results], indent=2), encoding="utf-8"
         )
         print(f"wrote {out}")
+    if failed_call:
+        return 2
     return 0 if solved == len(results) else 1
 
 

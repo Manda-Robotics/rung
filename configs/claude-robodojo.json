@@ -1,0 +1,19 @@
+{
+  "description": "Experimental Claude Code Direct policy for RoboDojo dual ARX X5. Requires a local subscription login on the policy host. Confirm the exact model ID before use.",
+  "model": "claude-opus-5",
+  "effort": "medium",
+  "max_tokens": 8192,
+  "timeout_s": 900,
+  "direct_config": {
+    "bimanual": true,
+    "motion_tools": "relative",
+    "max_speed_mps": 0.25,
+    "timeout_s": 8,
+    "table_projection": true,
+    "stereo_triangulation": true,
+    "camera_geometry_prompt": true,
+    "action_sequence": true,
+    "terminal_tools": true
+  },
+  "auth": "subscription"
+}

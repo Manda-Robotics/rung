@@ -68,8 +68,23 @@ The core depends on NumPy and Pillow. Install optional extras for your workflow:
 | `api` | `uv pip install -e ".[api]"` | Remote API client and wire codec |
 | `dev` | `uv pip install -e ".[dev]"` | Tests, branch coverage and Ruff |
 
-The Gemini and OpenAI Direct profiles use REST and need no SDK extra. This is an early release;
+The Claude, Gemini and OpenAI Direct API profiles use REST and need no SDK extra. This is an early release;
 pin a commit or release when building on its APIs.
+
+## Claude Direct
+
+[Use Claude Code with your own subscription](docs/claude-direct.md) or select
+the Anthropic Messages API explicitly. Both routes are experimental on the
+tabletop mock and RoboDojo. Check the installed client and plan an episode
+without requesting inference.
+
+```sh
+rung doctor --check-claude --json
+rung plan --env mock --model claude-opus-5 --auth subscription --json
+```
+
+Check the exact model ID available to your account. Subscription mode never
+falls back to a paid API key. Live execution still needs provider qualification.
 
 ## Quickstart
 

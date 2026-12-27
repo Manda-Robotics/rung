@@ -31,10 +31,11 @@ and current rates separately. The RoboLab launcher has its own explicit prices
 file. OpenAI profile routing has offline test coverage. Live availability of
 specific model IDs and success on a given robot require separate verification.
 
-For Claude on RoboDojo, request the exact ID. An unsupported Direct provider
-returns a blocker. Claude SDK support on L0 and L2 does not extend to bimanual
-Direct. Subscription credentials are outside this API workflow. Passing
-`--auth subscription` blocks the plan, even when API credentials are present.
+For [Claude Direct](claude-direct.md) on the tabletop mock or RoboDojo, request
+the exact model ID and choose `--auth subscription` or `--auth api`. Only the
+subscription route can request a newer Claude ID outside the price catalog.
+The local CLI must report that exact model and a usage estimate. Stop on
+mismatch or login failure. The DROID launcher does not accept Claude Direct.
 YAM and physical G1 execution are unavailable in this distribution.
 
 ## Reading the result

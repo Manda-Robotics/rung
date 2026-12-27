@@ -11,7 +11,7 @@ from rung.direct_profile import DirectProfile, build_direct_policy
 
 @pytest.fixture(autouse=True)
 def clear_keys(monkeypatch):
-    for key in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+    for key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
 
 
@@ -25,10 +25,11 @@ def report(capsys, command, status=0):
 def test_discovery(capsys, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sentinel-secret")
     result = report(capsys, "doctor")
-    assert result["credential_present"] == {"openai": True, "gemini": False}
+    assert result["credential_present"] == {"anthropic": False, "openai": True, "gemini": False}
     assert "sentinel-secret" not in json.dumps(result)
     assert not result["live_verified"]
     assert {m["provider"] for m in report(capsys, "models")["models"]} == {
+        "anthropic",
         "openai",
         "fake",
         "gemini",

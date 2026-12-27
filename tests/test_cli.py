@@ -45,8 +45,8 @@ def test_invalid_episode_count_fails_before_creating_output(tmp_path, capsys, ep
 @pytest.mark.parametrize(
     ("vendor", "model"),
     [
-        ("anthropic", "claude-opus-5"),
-        ("anthropic", "claude-5-6"),
+        ("openai", "claude-opus-5"),
+        ("anthropic", "fake"),
         ("gemini", "gpt-6-astra"),
         ("anthropic", "gemini-4-argon"),
     ],
@@ -62,8 +62,8 @@ def test_direct_rejects_unsupported_routes_before_setup(vendor, model, tmp_path,
     assert not out.exists()
 
 
-def test_direct_builder_rejects_priced_non_gemini_model():
+def test_direct_builder_rejects_unregistered_model():
     from rung.direct_profile import DirectProfile, build_direct_policy
 
-    with pytest.raises(ValueError, match="unsupported Direct route"):
-        build_direct_policy(DirectProfile(model="claude-opus-5"))
+    with pytest.raises(ValueError, match="no price on record"):
+        build_direct_policy(DirectProfile(model="claude-5-6"))

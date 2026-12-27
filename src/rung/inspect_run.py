@@ -26,7 +26,11 @@ def summarize(root: Path):
                 for k in ("episode_id", "task", "policy", "end_reason", "success", "decisions")
             }
         )
+    notes = provenance.get("notes") or {}
     return {
+        "auth": notes.get("auth"),
+        "cost_basis": notes.get("cost_basis"),
+        "interrupted": notes.get("interrupted", False),
         "schema_version": 1,
         "run_id": provenance["run_id"],
         "embodiment": provenance["embodiment"],

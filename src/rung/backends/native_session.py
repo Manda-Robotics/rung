@@ -31,7 +31,16 @@ def _pack_images(value, folder: Path, *, image_content: bool = False):
     if value.get("type") == "user_input" or value.get("role") == "user":
         result["content"] = [_pack_images(v, folder, image_content=True) for v in value["content"]]
     key, prefix = None, ""
-    if image_content and value.get("type") == "image" and isinstance(value.get("data"), str):
+    if image_content and value.get("type") == "image" and isinstance(value.get("source"), dict):
+        source = value["source"]
+        if source.get("type") == "base64":
+            packed = _pack_images(
+                {"type": "image", "data": source["data"], "mime_type": source["media_type"]},
+                folder,
+                image_content=True,
+            )
+            result["source"]["data"] = packed["data"]
+    elif image_content and value.get("type") == "image" and isinstance(value.get("data"), str):
         key = "data"
         mime = value.get("mime_type", "application/octet-stream")
         data = base64.b64decode(value[key], validate=True)

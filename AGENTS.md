@@ -6,6 +6,8 @@ environment and billing mode. Keep the coding agent and acting model distinct.
 1. From a clone, run `uv sync --locked` and use `.venv/bin/rung`. For development
    use `uv sync --locked --all-extras` and `make check`.
 2. Run `rung robots --json`, `rung models --json` and `rung doctor --json`.
+   For Claude subscriptions, use `rung doctor --check-claude --json` and
+   [Claude Direct](docs/claude-direct.md). Preserve `--auth subscription` on execution.
    These describe Direct support. Credential presence cannot establish model access.
 3. Run `rung plan --env robodojo --model gemini-4-argon --auth api --json`
    with the requested arguments. Stop on a blocked route. Preserve the requested
