@@ -47,7 +47,7 @@ def test_invalid_episode_count_fails_before_creating_output(tmp_path, capsys, ep
     [
         ("anthropic", "claude-opus-5"),
         ("anthropic", "claude-5-6"),
-        ("openai", "gpt-6-astra"),
+        ("gemini", "gpt-6-astra"),
         ("anthropic", "gemini-4-argon"),
     ],
 )

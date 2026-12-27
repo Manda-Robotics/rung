@@ -19,6 +19,7 @@ from pathlib import Path
 
 from rung.backends.gemini_session import GeminiSession
 from rung.backends.native_session import TokenPrices
+from rung.backends.openai_session import OpenAISession
 from rung.backends.prices import PRICES
 from rung.interfaces.direct import DirectConfig, DirectPolicy
 
@@ -152,17 +153,29 @@ class FakeClient:
         self.interactions = interactions
 
 
-def validate_direct_route(model: str, vendor: str | None = None) -> None:
-    """Reject unsupported routes before constructing a transport."""
+DIRECT_PROVIDERS = {"gemini-": "gemini", "gpt-": "openai"}
+
+
+def validate_direct_route(model: str, vendor: str | None = None) -> str:
+    """Resolve the actual transport before reading any credentials."""
     if model == FAKE_MODEL and vendor is None:
-        return
-    if vendor not in (None, "gemini") or not model.startswith("gemini-"):
+        return "fake"
+    provider = next(
+        (
+            v
+            for prefix, v in DIRECT_PROVIDERS.items()
+            if isinstance(model, str) and model.startswith(prefix)
+        ),
+        None,
+    )
+    if provider is None or vendor not in (None, provider):
         raise ValueError(
             f"unsupported Direct route for vendor {vendor or 'auto'} and model {model!r}. "
-            "Use a supported Gemini model or --model fake without --vendor."
+            "Run rung models for supported IDs."
         )
     if model not in PRICES:
         raise ValueError(f"no price on record for {model}; refusing to meter blind")
+    return provider
 
 
 def build_direct_policy(
@@ -173,14 +186,8 @@ def build_direct_policy(
     fake_latency_s: float = 0.0,
     budgets: dict | None = None,
 ) -> DirectPolicy:
-    """A fresh DirectPolicy for one episode over the paid Gemini API, or the fake.
-
-    ``profile.model == "fake"`` uses the scripted endpoint and needs no key; a bimanual
-    profile gets the two-arm script. A supported Gemini
-    model goes to the Gemini API with ``api_key`` or ``GEMINI_API_KEY`` from the
-    environment, and must have a price on record in ``rung.backends.prices``.
-    """
-    validate_direct_route(profile.model)
+    """Construct a native Direct session or an offline scripted fake."""
+    provider = validate_direct_route(profile.model)
     if profile.model == FAKE_MODEL:
         session = GeminiSession(
             "fake-" + DEFAULT_MODEL,
@@ -196,7 +203,8 @@ def build_direct_policy(
             trace_dir=trace_dir,
         )
     else:
-        session = GeminiSession(
+        session_class = OpenAISession if provider == "openai" else GeminiSession
+        session = session_class(
             profile.model,
             token_prices(profile.model),
             api_key=api_key,
@@ -204,6 +212,6 @@ def build_direct_policy(
             max_tokens=profile.max_tokens,
             timeout_s=profile.timeout_s,
             trace_dir=trace_dir,
-            transport="rest",
+            **({"transport": "rest"} if provider == "gemini" else {}),
         )
     return DirectPolicy(session, profile.direct_config, budgets=budgets)

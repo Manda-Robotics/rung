@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Run episodes on the mock tabletop: one scene, one interface, one model.
+"""Run mock tabletop episodes. Inspect availability without making model calls.
+
+    rung models --json
+    rung robots --json
+    rung doctor --json
+    rung plan --env robodojo --model gemini-4-argon --json
+    rung run --policy scripted --out runs/first
+    rung inspect runs/first --json
 
     # scripted reference, no model or API key
     rung --scene banana_in_bowl --policy scripted
@@ -112,6 +119,17 @@ def git_revision() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("models", "robots", "doctor", "plan"):
+        from rung.preflight import main as preflight
+
+        return preflight(argv)
+    if argv and argv[0] == "inspect":
+        from rung.inspect_run import main as inspect_run
+
+        return inspect_run(argv[1:])
+    if argv and argv[0] == "run":
+        argv = argv[1:]
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -122,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         "--policy",
         default="scripted",
         choices=["scripted", "random", "l0", "l2", "direct"],
-        help="which rung: direct moves the gripper through tools over a native Gemini "
+        help="which rung: direct moves the gripper through tools over a native Gemini or OpenAI "
         "session, l0 names poses and does its own metric reasoning, l2 names "
         "objects and primitives and the harness supplies the geometry. scripted and "
         "random are references, not policies under test.",
@@ -148,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--horizon", type=float, default=180.0)
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
+    if args.policy in ("scripted", "random") and (args.model or args.vendor or args.profile):
+        ap.error("Reference policies ignore model settings. Choose --policy direct, l0 or l2.")
     if args.episodes < 1:
         ap.error("--episodes must be at least 1")
 
@@ -180,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
                 if "credential" in str(exc).lower() or "api key" in str(exc).lower():
                     print(
                         f"rung: {str(exc).rstrip('.')}. Set the model's API key "
-                        "(for example GEMINI_API_KEY), or use --policy scripted or "
+                        "or use --policy scripted or "
                         "--policy direct --model fake.",
                         file=sys.stderr,
                     )

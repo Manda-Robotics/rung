@@ -103,6 +103,13 @@ not try to solve the task, so RoboDojo grades it a failure.
 
 ## 3. Run one episode with a model
 
+The documented live example uses Gemini. For an experimental OpenAI route,
+copy the bimanual JSON profile, change its model to a priced GPT ID listed by
+`rung models`, set `RUNG_PROFILE` to the absolute path and configure
+`OPENAI_API_KEY`. Check the model, effort and token limits for your account.
+This route has offline transport tests only. The existing Gemini episode result
+applies exclusively to that Gemini configuration.
+
 ```sh
 export GEMINI_API_KEY="your-api-key"
 RUNG_MAX_CALLS=12 bash /workspace/rung/deploy/robodojo/run.sh general_pickup direct

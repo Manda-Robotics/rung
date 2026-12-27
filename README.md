@@ -28,6 +28,18 @@ Gemini 4 Argon on RoboLab; native task grade: success. The video shows simulatio
 with physics paused during inference. [Download the complete worked recording](https://github.com/Manda-Robotics/rung/releases/download/v0.1.0/example-robolab-episode.zip)
 to inspect the actions, state, model calls and execution receipts.
 
+## Start from a coding agent
+
+[Plan a run from Codex or Claude Code](docs/agents.md). After installation, check
+the public Direct routes offline before preparing a GPU or using an API key.
+
+```sh
+rung robots --json
+rung models --json
+rung doctor --json
+rung plan --env robodojo --model gemini-4-argon --auth api --json
+```
+
 ## Installation
 
 Requires **Python 3.11+**. The offline mock needs no GPU, simulator or API key.
@@ -56,7 +68,7 @@ The core depends on NumPy and Pillow. Install optional extras for your workflow:
 | `api` | `uv pip install -e ".[api]"` | Remote API client and wire codec |
 | `dev` | `uv pip install -e ".[dev]"` | Tests, branch coverage and Ruff |
 
-The direct Gemini interface uses REST and needs no SDK extra. This is an early release;
+The Gemini and OpenAI Direct profiles use REST and need no SDK extra. This is an early release;
 pin a commit or release when building on its APIs.
 
 ## Quickstart
