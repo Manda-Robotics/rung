@@ -353,3 +353,60 @@ def test_xpolicylab_shim_rejects_an_unknown_policy(monkeypatch, tmp_path):
     monkeypatch.setenv("RUNG_OUT", str(tmp_path))
     with pytest.raises(ValueError, match="scripted or direct"):
         _load_shim(monkeypatch).Model({})
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_home_motion_is_opt_in_preserves_jaws_and_resets(enabled, tmp_path):
+    sim = FakeRoboDojo(image_size=(32, 24))
+    codec = RoboDojoCodec()
+    initial = codec.observation(sim.get_obs(), 0)
+    model = RungRoboDojoModel(
+        lambda emb: ScriptedBimanual(log=lambda *a: None),
+        return_home_on_done=enabled,
+        record_dir=tmp_path,
+    )
+    model.reset()
+    for _ in range(220):
+        model.update_obs(sim.get_obs())
+        sim.take_action(model.get_action()[0])
+    assert model.results["episode-0000"].end_reason == EndReason.DONE
+    end = codec.observation(sim.get_obs(), 8.8)
+    for name, state in end.arms.items():
+        distance = np.linalg.norm(state.tcp.pos - initial.arms[name].tcp.pos)
+        assert distance < 0.01 if enabled else distance > 0.04
+        assert state.gripper.travel > 0.95
+    model.reset()
+    sim.ee["right"][0] += 0.03
+    model.update_obs(sim.get_obs())
+    if enabled:
+        np.testing.assert_allclose(
+            model.retreat.home["right"].pos,
+            codec.observation(sim.get_obs(), 0).arms["right"].tcp.pos,
+        )
+    model.reset()
+
+
+def test_return_home_recovers_orientation_and_stops_on_stall():
+    from types import SimpleNamespace
+
+    from rung.adapters.robodojo.finish import ReturnHome
+    from rung.contracts.frames import quat_from_axis_angle
+
+    sim = FakeRoboDojo(image_size=(32, 24))
+    codec = RoboDojoCodec()
+    initial = codec.observation(sim.get_obs(), 0)
+    sim.ee["right"][3:] = quat_from_axis_angle([0, 1, 0], np.pi / 2)
+    obs = codec.observation(sim.get_obs(), 0)
+    driver = SimpleNamespace(codec=codec, setpoints={a: s.tcp for a, s in obs.arms.items()})
+    retreat = ReturnHome(initial)
+    for _ in range(230):
+        retreat.advance(obs, driver)
+    assert retreat.steps == 200
+    assert quat_angle_between(obs.arms["right"].tcp.quat, driver.setpoints["right"].quat) <= 0.06001
+    retreat = ReturnHome(initial)
+    for _ in range(170):
+        retreat.advance(obs, driver)
+        sim.take_action(codec.command(obs, driver.setpoints, {"left": 0, "right": 0}))
+        obs = codec.observation(sim.get_obs(), 0)
+    assert not retreat.path
+    assert quat_angle_between(obs.arms["right"].tcp.quat, initial.arms["right"].tcp.quat) < 0.08

@@ -69,6 +69,7 @@ class Model(ModelTemplate):
         self.rung = RungRoboDojoModel(
             factory,
             codec_factory=codec,
+            return_home_on_done=os.environ.get("RUNG_RETURN_HOME_ON_DONE") == "1",
             record_dir=self.out / "rung",
             limits=Limits(max_decisions=calls, horizon_s=horizon, max_model_calls=calls),
         )

@@ -188,3 +188,18 @@ a disconnect. An interrupted submission with no saved reply fails closed.
 Stop the relay when the evaluator exits, even if fewer than 12 calls were used.
 Only RoboDojo's fresh `_result.json` determines success. Preserve that file,
 video, configuration and traces outside the worker before cleanup.
+
+### Returning the arms after a placement
+
+For simulated tasks that require a return to the initial arm poses, set
+`RUNG_RETURN_HOME_ON_DONE=1` on the policy server. This is disabled by default.
+Only a policy `done` triggers the motion. A timeout, exhausted budget or
+`give_up` leaves the usual hold behavior in place. The controller moves one
+arm at a time toward its measured starting pose, keeping the jaw command
+unchanged. It uses at most eight seconds of the remaining simulator clock.
+It has no obstacle planner. Do not enable it for tasks that require holding
+an object in place.
+
+Record the setting alongside the profile. The post-policy motion is logged
+in `return_home.jsonl` in the episode directory. Only the simulator determines
+whether the task passed.

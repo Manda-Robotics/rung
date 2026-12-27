@@ -20,9 +20,10 @@ from pathlib import Path
 import numpy as np
 
 from rung.adapters.bimanual import BimanualDriver, BimanualEmbodiment, run_in_thread
+from rung.adapters.robodojo.finish import ReturnHome
 from rung.adapters.robodojo.rig import RoboDojoCodec
 from rung.contracts.trace import TraceWriter
-from rung.loop import Limits, run_episode
+from rung.loop import EndReason, Limits, run_episode
 from rung.record import Recorder
 
 
@@ -67,6 +68,7 @@ class RungRoboDojoModel:
         record_dir: str | Path | None = None,
         time_mode: str = "paused",
         measure_table: bool = True,
+        return_home_on_done: bool = False,
     ):
         self.policy_factory = policy_factory
         self.codec_factory = codec_factory or RoboDojoCodec
@@ -74,6 +76,8 @@ class RungRoboDojoModel:
         self.record_dir = Path(record_dir) if record_dir else None
         self.time_mode = time_mode
         self.measure_table = measure_table
+        self.return_home_on_done = return_home_on_done
+        self.retreat = None
         self.episode = -1
         self.session = None
         self.results, self.errors = {}, {}
@@ -96,6 +100,22 @@ class RungRoboDojoModel:
         action = driver.get_action(self._obs)
         if name in self.errors:
             raise RuntimeError(f"harness failed for {name}") from self.errors[name]
+        result = self.results.get(name)
+        if self.retreat is not None and result and result.end_reason == EndReason.DONE:
+            obs = driver.codec.observation(self._obs, driver.t)
+            previous = self.retreat.steps
+            self.retreat.advance(obs, driver)
+            if previous != self.retreat.steps:
+                self._retreat_trace.emit(
+                    "intervention",
+                    driver.t,
+                    name,
+                    reason="return_home",
+                    arm=self.retreat.path[0][0],
+                    setpoints=driver.setpoints,
+                    step=self.retreat.steps,
+                )
+            action = driver.codec.command(obs, driver.setpoints, driver.grips)
         return [action]
 
     def _codec(self, obs):
@@ -111,6 +131,7 @@ class RungRoboDojoModel:
 
     def _start(self, obs):
         codec = self._codec(obs)
+        self.retreat = ReturnHome(codec.observation(obs, 0.0)) if self.return_home_on_done else None
         emb = BimanualEmbodiment(codec.capabilities, time_mode=self.time_mode)
         instruction = RoboDojoCodec.unwrap(obs).get("instruction") or ""
         emb.instruction = instruction
@@ -119,6 +140,7 @@ class RungRoboDojoModel:
         name = f"episode-{self.episode:04d}"
         folder = self.record_dir / name if self.record_dir else None
         trace = TraceWriter(folder / "trace.jsonl" if folder else None)
+        self._retreat_trace = TraceWriter(folder / "return_home.jsonl" if folder else None)
         trace.emit(
             "setup",
             0.0,
@@ -128,6 +150,7 @@ class RungRoboDojoModel:
             table_z=codec.capabilities.workspace.table_z,
             time_mode=self.time_mode,
             instruction=instruction,
+            return_home_on_done=self.return_home_on_done,
         )
         recorder = Recorder(self.record_dir) if folder else None
 
