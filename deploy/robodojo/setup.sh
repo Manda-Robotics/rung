@@ -12,6 +12,17 @@ ROBODOJO_REF=${ROBODOJO_REF:-f57e1633ffed59761bc8e568cfe7530c4b33381c}
 mkdir -p "$LOGS"
 export DEBIAN_FRONTEND=noninteractive OMNI_KIT_ACCEPT_EULA=Y ACCEPT_EULA=Y
 
+# A host can enumerate GPUs in nvidia-smi while CUDA returns error 999.
+# Reject it before installing dependencies or downloading simulator assets.
+python3 - <<'CUDA'
+import ctypes
+driver = ctypes.CDLL("libcuda.so.1")
+count = ctypes.c_int()
+status = driver.cuInit(0)
+if status or driver.cuDeviceGetCount(ctypes.byref(count)) or count.value < 1:
+    raise SystemExit(f"CUDA preflight failed (cuInit={status}, devices={count.value})")
+CUDA
+
 # git-lfs for the assets. A fresh container also lacks the EGL and Vulkan libraries; without
 # them Isaac Sim reports "no suitable CUDA GPU" and every camera capture fails, even though
 # nvidia-smi and torch see the GPU.

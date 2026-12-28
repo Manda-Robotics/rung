@@ -552,3 +552,24 @@ def test_slide_registration_and_bounds():
         validate_target(t, caps)
     assert targets[-2].meta["phase"] == "release"
     assert np.ptp([t.pose.pos[2] for t in targets[1:-1]]) == 0
+
+
+@pytest.mark.parametrize("status,count,ok", [(999, 1, False), (0, 0, False), (0, 1, True)])
+def test_setup_checks_cuda_before_install(monkeypatch, status, count, ok):
+    import ctypes
+
+    script = (ROOT / "deploy/robodojo/setup.sh").read_text()
+    assert script.index("cuInit") < script.index("apt-get")
+    probe = script.split("<<'CUDA'\n")[1].split("\nCUDA\n")[0]
+
+    def devices(ptr):
+        ptr._obj.value = count
+        return 0
+
+    driver = types.SimpleNamespace(cuInit=lambda flags: status, cuDeviceGetCount=devices)
+    monkeypatch.setattr(ctypes, "CDLL", lambda name: driver)
+    if ok:
+        exec(probe, {})
+    else:
+        with pytest.raises(SystemExit, match="CUDA preflight failed"):
+            exec(probe, {})
