@@ -913,7 +913,7 @@ class DirectPolicy:
                 system += (
                     "\nUse slide_t for planar contact. Prefer full initially. Choose an arm "
                     "that reaches both. Use trim for small residuals. The T must not "
-                    "lift. When aligned within 6 mm and 6 degrees, call done promptly. "
+                    "lift. When aligned within 4 mm and 5 degrees, call done promptly. "
                     "Measurements are visual estimates, not grader feedback."
                 )
                 blocks.append(TextBlock(f"Current visual T registration: {estimate}"))

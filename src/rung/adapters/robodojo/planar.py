@@ -79,7 +79,17 @@ def fit(frame, table, pad=False):
     j = int(np.argmax(scores))
     if scores[j] < (0.62 if pad else 0.83):
         return None
-    return params[j]
+    result = params[j].copy()
+    # The gray cushion has a wider border than the block. When all four
+    # extremes are present, center the fit on its observed outer edges.
+    if pad:
+        c, s = np.cos(result[2]), np.sin(result[2])
+        rot = np.array([[c, -s], [s, c]])
+        local = (pts - result[:2]) @ rot
+        near = local[(abs(local[:, 0]) < 0.046) & (abs(local[:, 1]) < 0.036)]
+        if len(near) and np.all(np.ptp(near, axis=0) > [0.081, 0.063]):
+            result[:2] += ((near.min(axis=0) + near.max(axis=0)) / 2) @ rot.T
+    return result
 
 
 def angle(x):
@@ -140,6 +150,9 @@ class PlanarSlide:
         xy = self.part[:2]
         delta = self.pad[:2] - xy
         turn = angle(self.pad[2] - self.part[2])
+        # Small slides lose travel at release. Compensate in the observed
+        # direction of error, capped at four mm even on a long move.
+        delta += delta * min(0.75, 0.004 / max(0.001, np.linalg.norm(delta)))
         if mode == "trim":
             delta = delta * min(1, 0.045 / max(0.001, np.linalg.norm(delta)))
             turn = np.clip(turn, -0.35, 0.35)
@@ -185,6 +198,9 @@ class PlanarSlide:
             phase = target.meta["phase"]
             result["phases"].append([phase, report.outcome.value, report.gripper_travel_end])
             if report.outcome != ExecutionOutcome.REACHED:
+                break
+            if report.gripper_travel_end is None:
+                result["stop"] = "missing jaw feedback"
                 break
             if phase in ("contact", "slide") and report.gripper_travel_end > 0.97:
                 result["stop"] = "no contact"
