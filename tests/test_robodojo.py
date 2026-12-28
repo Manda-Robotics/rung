@@ -504,3 +504,51 @@ def test_launcher_requires_own_fresh_native_grade(tmp_path, scenario):
     assert (result.returncode == 0) == (scenario in ("fail", "pass"))
     assert status["exit_code"] == result.returncode
     assert status["state"] == ("failed" if result.returncode else "complete")
+
+
+def test_slide_t_stops_on_empty_contact(monkeypatch):
+    from rung.adapters.robodojo import planar
+
+    sim = FakeRoboDojo(image_size=(32, 24))
+    session = Scripted(
+        [("slide_t", dict(arm="left", mode="full", note="slide")), ("done", {"note": "done"})]
+    )
+    policy = DirectPolicy(session, DirectConfig(bimanual=True))
+    policy.planar_slide = planar.PlanarSlide()
+    policy.finish_hint = True
+    monkeypatch.setattr(
+        planar,
+        "fit",
+        lambda frame, table, pad=False: np.array([-0.24 if pad else -0.30, -0.10, 0.3]),
+    )
+    model = RungRoboDojoModel(lambda emb: policy)
+    run_rpc_episode(model, sim)
+    assert not model.errors
+    assert "Reserve a call" in session.requests[0][0]
+    assert session.receipts[0]["c1"]["sequence_result"]["stop"] == "no contact"
+
+
+def test_slide_registration_and_bounds():
+    from rung.adapters.robodojo.planar import PlanarSlide, fit
+
+    frame = types.SimpleNamespace(
+        rgb=np.zeros((300, 400, 3), dtype=np.uint8),
+        depth=np.ones((300, 400)),
+        pose=Pose([0, 0, 1.78], [0, 1, 0, 0]),
+        K=np.array([[1000, 0, 200], [0, 1000, 150], [0, 0, 1]]),
+    )
+    assert fit(frame, 0.765) is None
+    frame.rgb[120:180, 160:180] = [245, 65, 84]
+    frame.rgb[140:160, 180:240] = [245, 65, 84]
+    assert fit(frame, 0.765)[:2] == pytest.approx([0, 0], abs=0.002)
+    slide = PlanarSlide()
+    slide.part = np.array([0.04, -0.2, 3.44])
+    slide.pad = np.array([-0.36, -0.1, 4.07])
+    caps = RoboDojoCodec().capabilities
+    with pytest.raises(ValueError, match="outside"):
+        slide.plan("right", "full", caps)
+    targets = slide.plan("left", "full", caps)
+    for t in targets:
+        validate_target(t, caps)
+    assert targets[-2].meta["phase"] == "release"
+    assert np.ptp([t.pose.pos[2] for t in targets[1:-1]]) == 0

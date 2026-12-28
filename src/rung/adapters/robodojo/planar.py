@@ -1,0 +1,195 @@
+"""Experimental RGB-D T registration for the dual X5 simulator.
+
+Frame origin is the centre of the bounding rectangle. +x points along the
+stem away from the crossbar. Neither task state nor rewards are inputs.
+"""
+
+import numpy as np
+
+from rung.backends.base import ToolSpec
+from rung.contracts.action import ExecutionOutcome, GripperAction, GripperCommand, TCPTarget
+from rung.contracts.frames import Pose, rot_to_quat
+
+
+def fit(frame, table, pad=False):
+    if frame is None or any(x is None for x in (frame.K, frame.pose, frame.depth)):
+        return None
+    rgb = frame.rgb[:, :, :3].astype(float)
+    r, g, b = rgb.transpose(2, 0, 1)
+    mask = (
+        (np.ptp(rgb, axis=2) < 19) & (g > 75) & (g < 225)
+        if pad
+        else (r > 1.55 * g) & (b > g) & (r > 135)
+    )
+    v, u = np.nonzero(mask)
+    d = frame.depth[v, u]
+    rays = np.column_stack([u, v, np.ones(len(v))]) @ np.linalg.inv(frame.K).T
+    pts = frame.pose.apply(rays * d[:, None])
+    pts = pts[
+        (abs(pts[:, 2] - table - (0 if pad else 0.015)) < 0.0018)
+        & (abs(pts[:, 0]) < 0.56)
+        & (abs(pts[:, 1]) < 0.36),
+        :2,
+    ]
+    if len(pts) < 160 or len(pts) > 2400:
+        return None
+    pts = pts[np.linalg.norm(pts - np.median(pts, axis=0), axis=1) < 0.083]
+    if len(pts) < 160:
+        return None
+    # Search a 2-D template, then refine in millimetres. Score projected
+    # surface samples, so a partially occluded pad can still be registered.
+    grid = np.arange(-39, 40, 2)
+    a, b = np.meshgrid(grid, np.arange(-29, 30, 2))
+    use = (a < -20) | (abs(b) < 10)
+    x, y = a[use] * 0.001, b[use] * 0.001
+
+    def score(params):
+        cx, cy, t = params.T[:, :, None]
+        c, s = np.cos(t), np.sin(t)
+        p = np.stack(
+            [
+                cx + c * x - s * y,
+                cy + s * x + c * y,
+                np.full((len(t), len(x)), table + (0 if pad else 0.015)),
+            ],
+            axis=2,
+        )
+        q = (p - frame.pose.pos) @ frame.pose.rot @ frame.K.T
+        iu, iv = np.rint(q[:, :, :2] / q[:, :, 2, None]).astype(int).transpose(2, 0, 1)
+        h, w = mask.shape
+        good = (iu >= 0) & (iu < w) & (iv >= 0) & (iv < h)
+        valid = mask[np.clip(iv, 0, h - 1), np.clip(iu, 0, w - 1)] & good
+        return valid.mean(axis=1)
+
+    theta = np.arange(0, 2 * np.pi, np.pi / 36)
+    center = pts.mean(axis=0) + 0.005 * np.column_stack([np.cos(theta), np.sin(theta)])
+    params = np.column_stack([center, theta])
+    for step, angle in [(0.005, 5), (0.002, 2), (0.0007, 0.7)]:
+        scores = score(params)
+        winners = params[np.argsort(-scores)[:5]]
+        shifts = (
+            np.array(
+                np.meshgrid([-step, 0, step], [-step, 0, step], np.deg2rad([-angle, 0, angle]))
+            )
+            .reshape(3, -1)
+            .T
+        )
+        params = (winners[:, None, :] + shifts).reshape(-1, 3)
+    scores = score(params)
+    j = int(np.argmax(scores))
+    if scores[j] < (0.62 if pad else 0.83):
+        return None
+    return params[j]
+
+
+def angle(x):
+    return (x + np.pi) % (2 * np.pi) - np.pi
+
+
+SLIDE = ToolSpec(
+    "slide_t",
+    "Slide the T on the table with opposing fingertips along its stem. "
+    "Uses RGB-D estimates and releases before retracting. Full moves toward the pad, "
+    "trim limits travel to 45 mm and 20 degrees. Check the next view.",
+    {
+        "type": "object",
+        "properties": {
+            "arm": {"type": "string", "enum": ["left", "right"]},
+            "mode": {"type": "string", "enum": ["full", "trim"]},
+            "note": {"type": "string"},
+        },
+        "required": ["arm", "mode", "note"],
+        "additionalProperties": False,
+    },
+)
+
+
+def pose(xy, z, t):
+    c, s = np.cos(t), np.sin(t)
+    return Pose([*xy, z], rot_to_quat([[c, s, 0], [s, -c, 0], [0, 0, -1]]))
+
+
+class PlanarSlide:
+    def __init__(self):
+        self.pad = None
+        self.part = None
+
+    def measure(self, obs, caps):
+        z = caps.workspace.table_z
+        if self.pad is None:
+            self.pad = fit(obs.scene, z, True)
+        self.part = fit(obs.scene, z)
+        if self.pad is None or self.part is None:
+            return {"visible": False, "pad_locked": self.pad is not None}
+        delta = self.pad - self.part
+        return dict(
+            visible=True,
+            center_xy_m=self.part[:2].tolist(),
+            pad_xy_m=self.pad[:2].tolist(),
+            error_mm=round(float(np.linalg.norm(delta[:2]) * 1000), 1),
+            turn_deg=round(float(np.degrees(angle(delta[2]))), 1),
+        )
+
+    def plan(self, arm, mode, caps):
+        if self.part is None or self.pad is None:
+            raise ValueError("T or pad obscured; clear view first")
+        if mode not in ("full", "trim") or arm not in ("left", "right"):
+            raise ValueError("invalid slide")
+        ws = caps.arm(arm).workspace
+        z = ws.table_z + 0.004
+        xy = self.part[:2]
+        delta = self.pad[:2] - xy
+        turn = angle(self.pad[2] - self.part[2])
+        if mode == "trim":
+            delta = delta * min(1, 0.045 / max(0.001, np.linalg.norm(delta)))
+            turn = np.clip(turn, -0.35, 0.35)
+        t = self.part[2]
+        yaw = min([t, t + np.pi], key=lambda a: abs(angle(a + turn / 2 + np.pi / 2)))
+
+        def grip(f):
+            a = t + turn * f
+            return xy + delta * f + 0.011 * np.array([np.cos(a), np.sin(a)])
+
+        steps = []
+
+        def add(f, h, command, phase, speed=0.2):
+            target = pose(grip(f), z + h, yaw + turn * f)
+            if np.any(target.pos < ws.min_xyz) or np.any(target.pos > ws.max_xyz):
+                raise ValueError("slide outside arm workspace; choose another arm")
+            steps.append(
+                TCPTarget(
+                    target,
+                    GripperCommand(command),
+                    max_lin_speed_mps=speed,
+                    max_ang_speed_rps=1.35,
+                    arm=arm,
+                    meta={"phase": phase},
+                    timeout_s=4,
+                )
+            )
+
+        add(0, 0.105, GripperAction.OPEN, "approach")
+        add(0, 0, GripperAction.HOLD, "descend", 0.12)
+        add(0, 0, GripperAction.CLOSE, "contact")
+        n = max(1, int(np.ceil(max(np.linalg.norm(delta) / 0.06, abs(turn) / 0.32))))
+        for f in np.linspace(1 / n, 1, n):
+            add(f, 0, GripperAction.CLOSE, "slide", 0.105)
+        add(1, 0, GripperAction.OPEN, "release")
+        add(1, 0.13, GripperAction.HOLD, "clear")
+        return steps
+
+    def execute(self, targets, execute_target):
+        result = {"phases": []}
+        for target in targets:
+            report = execute_target(target)
+            phase = target.meta["phase"]
+            result["phases"].append([phase, report.outcome.value, report.gripper_travel_end])
+            if report.outcome != ExecutionOutcome.REACHED:
+                break
+            if phase in ("contact", "slide") and report.gripper_travel_end > 0.97:
+                result["stop"] = "no contact"
+                break
+            if phase == "release" and report.gripper_travel_end > 0.12:
+                result["stop"] = "release incomplete"
+                break
+        return result

@@ -555,6 +555,8 @@ class DirectPolicy:
         budgets: dict | None = None,
     ):
         self.session, self.cfg = session, config or DirectConfig()
+        self.planar_slide = None
+        self.finish_hint = False
         self.budgets = budgets
         self.pending_usage = ModelUsage()
         self._accepted_call_id = None
@@ -631,6 +633,7 @@ class DirectPolicy:
         self._geometry_receipt = None
         self._sequence_targets = None
         self._sequence_result = None
+        self._slide_targets = None
         self._clear_look()
         state = {
             "task": self.instruction,
@@ -896,6 +899,24 @@ class DirectPolicy:
                     "need not be robot-left. Estimate reference locations from RGB; "
                     "no object state or native score is available."
                 )
+            if self.finish_hint:
+                system += (
+                    "\nThe trial requires both arms home. Calling done triggers automatic return. "
+                    "Reserve a call and 4 simulated seconds for done. Release objects first. "
+                    "Do not spend the last call waiting or verifying a stable placement."
+                )
+            if self.planar_slide is not None:
+                from rung.adapters.robodojo.planar import SLIDE
+
+                estimate = self.planar_slide.measure(observation, self.caps)
+                tool_specs.append(SLIDE)
+                system += (
+                    "\nUse slide_t for planar contact. Prefer full initially. Choose an arm "
+                    "that reaches both. Use trim for small residuals. The T must not "
+                    "lift. When aligned within 6 mm and 6 degrees, call done promptly. "
+                    "Measurements are visual estimates, not grader feedback."
+                )
+                blocks.append(TextBlock(f"Current visual T registration: {estimate}"))
             response = self.session.complete(system, blocks, tool_specs)
         except Exception:
             if self.session.turn > before:
@@ -947,6 +968,10 @@ class DirectPolicy:
                 "native_session_id": self.session.session_id,
                 "native_turn": self.session.turn,
             }
+            if call.name == "slide_t" and self.planar_slide is not None:
+                self._slide_targets = self.planar_slide.plan(args["arm"], args["mode"], self.caps)
+                self._accepted_call_id = call.id
+                return Decision(call.name, args["note"], payload=payload)
             if call.name == "project_table":
                 from rung.interfaces.table_projection import project_table_pixel
 
@@ -1611,6 +1636,10 @@ class DirectPolicy:
         after the partial result is recorded. ``observe`` (the embodiment's) lets a look
         capture the view at its viewpoint before returning.
         """
+        if getattr(self, "_slide_targets", None):
+            targets, self._slide_targets = self._slide_targets, None
+            self._sequence_result = self.planar_slide.execute(targets, execute_target)
+            return
         if getattr(self, "_look_targets", None):
             return self._execute_look(execute_target, observe)
         targets = self._sequence_targets

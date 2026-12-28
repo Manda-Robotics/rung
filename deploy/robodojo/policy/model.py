@@ -52,6 +52,11 @@ class Model(ModelTemplate):
                 profile, horizon_s=horizon, max_calls=calls, trace_root=self.out / "model"
             )
 
+            policy.finish_hint = os.environ.get("RUNG_RETURN_HOME_ON_DONE") == "1"
+            if os.environ.get("RUNG_PLANAR_SLIDE") == "1":
+                from rung.adapters.robodojo.planar import PlanarSlide
+
+                policy.planar_slide = PlanarSlide()
             if os.environ.get("RUNG_RELAY_DIR"):
                 from rung.adapters.robodojo.relay import Mailbox
 
