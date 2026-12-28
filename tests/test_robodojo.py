@@ -573,3 +573,32 @@ def test_setup_checks_cuda_before_install(monkeypatch, status, count, ok):
     else:
         with pytest.raises(SystemExit, match="CUDA preflight failed"):
             exec(probe, {})
+
+
+def test_slide_corrects_measured_slip_before_release(monkeypatch):
+    from rung.adapters.robodojo import planar
+    from rung.contracts.action import ExecutionOutcome
+
+    slide = planar.PlanarSlide()
+    slide.part = np.array([-0.31, -0.1, 0.4])
+    slide.pad = np.array([-0.12, -0.19, 2.4])
+    caps = RoboDojoCodec().capabilities
+    targets = slide.plan("left", "full", caps)
+    measured = slide.pad + [0.008, -0.009, 0]
+    monkeypatch.setattr(planar, "fit", lambda scene, table: measured)
+    sent = []
+
+    def execute(target):
+        sent.append(target)
+        return types.SimpleNamespace(
+            outcome=ExecutionOutcome.REACHED,
+            gripper_travel_end=0.8 if target.gripper.action == "close" else 0.0,
+        )
+
+    slide.execute(targets, execute, lambda: types.SimpleNamespace(scene=object()), caps)
+    assert [t.meta["phase"] for t in sent[-3:]] == ["correct", "release", "clear"]
+    for t in sent[-3:]:
+        assert t.pose.pos[:2] == pytest.approx(targets[-2].pose.pos[:2] + [-0.008, 0.009])
+    for delta in [[0.003, 0, 0], [0.03, 0, 0], [0.011, 0, 0.4]]:
+        measured = slide.pad + delta
+        assert slide.correction(None, caps, targets[-2]) is None

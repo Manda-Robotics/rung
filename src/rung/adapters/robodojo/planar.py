@@ -4,6 +4,8 @@ Frame origin is the centre of the bounding rectangle. +x points along the
 stem away from the crossbar. Neither task state nor rewards are inputs.
 """
 
+from dataclasses import replace
+
 import numpy as np
 
 from rung.backends.base import ToolSpec
@@ -191,11 +193,49 @@ class PlanarSlide:
         add(1, 0.13, GripperAction.HOLD, "clear")
         return steps
 
-    def execute(self, targets, execute_target):
+    def correction(self, scene, caps, release):
+        """One bounded in-contact correction before opening. Skip uncertain registration."""
+        ws = caps.arm(release.arm).workspace
+        part = fit(scene, ws.table_z)
+        if part is None or abs(angle(part[2] - self.pad[2])) > np.deg2rad(7):
+            return None
+        error = self.pad[:2] - part[:2]
+        if not 0.005 < np.linalg.norm(error) <= 0.020:
+            return None
+        pos = release.pose.pos + np.r_[error, 0.0]
+        if np.any(pos < ws.min_xyz) or np.any(pos > ws.max_xyz):
+            return None
+        return Pose(pos, release.pose.quat)
+
+    def execute(self, targets, execute_target, observe, caps):
         result = {"phases": []}
+        offset = None
         for target in targets:
-            report = execute_target(target)
             phase = target.meta["phase"]
+            if phase == "release" and observe is not None:
+                adjusted = self.correction(observe().scene, caps, target)
+                if adjusted is not None:
+                    offset = adjusted.pos - target.pose.pos
+                    result["visual_adjustment_m"] = offset.tolist()
+                    report = execute_target(
+                        TCPTarget(
+                            adjusted,
+                            GripperCommand(GripperAction.CLOSE),
+                            arm=target.arm,
+                            max_lin_speed_mps=0.045,
+                            max_ang_speed_rps=1,
+                            timeout_s=2,
+                            meta={"phase": "correct"},
+                        )
+                    )
+                    result["phases"].append(
+                        ["correct", report.outcome.value, report.gripper_travel_end]
+                    )
+                    if report.outcome != ExecutionOutcome.REACHED:
+                        break
+            if offset is not None:
+                target = replace(target, pose=Pose(target.pose.pos + offset, target.pose.quat))
+            report = execute_target(target)
             result["phases"].append([phase, report.outcome.value, report.gripper_travel_end])
             if report.outcome != ExecutionOutcome.REACHED:
                 break

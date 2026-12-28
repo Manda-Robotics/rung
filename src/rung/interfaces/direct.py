@@ -1638,7 +1638,9 @@ class DirectPolicy:
         """
         if getattr(self, "_slide_targets", None):
             targets, self._slide_targets = self._slide_targets, None
-            self._sequence_result = self.planar_slide.execute(targets, execute_target)
+            self._sequence_result = self.planar_slide.execute(
+                targets, execute_target, observe, self.caps
+            )
             return
         if getattr(self, "_look_targets", None):
             return self._execute_look(execute_target, observe)
