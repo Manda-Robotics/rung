@@ -1,0 +1,294 @@
+"""Experimental depth-based block manipulation in the dual-X5 simulator."""
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from rung.adapters.robodojo.planar import pose
+from rung.backends.base import ToolSpec
+from rung.contracts.action import ExecutionOutcome, GripperAction, GripperCommand, TCPTarget
+from rung.contracts.frames import depth_image_to_points
+
+
+def surfaces(frame, table):
+    if frame is None or any(x is None for x in (frame.K, frame.pose, frame.depth)):
+        return np.empty((0, 3))
+    pts, _ = depth_image_to_points(frame.depth, frame.K, frame.pose, stride=1)
+    pts = pts.copy()
+    pts[:, 2] -= table
+    return pts[
+        (abs(pts[:, 0]) < 0.52)
+        & (pts[:, 1] > -0.305)
+        & (pts[:, 1] < 0.14)
+        & (pts[:, 2] > 0.005)
+        & (pts[:, 2] < 0.146)
+    ]
+
+
+@dataclass
+class Top:
+    xy: np.ndarray
+    height: float
+    width: float
+
+
+def blocks(points):
+    """Find compact horizontal top faces, independent of texture or hue."""
+    pts = points[points[:, 2] > 0.024]
+    if not len(pts):
+        return []
+    # Height modes from the measured cloud, then metric neighborhoods in XY.
+    heights = np.bincount(np.rint(pts[:, 2] * 1000).astype(int), minlength=150)
+    found = []
+    for _ in range(12):
+        h = heights.argmax()
+        if heights[h] < 40:
+            break
+        heights[max(0, h - 2) : h + 3] = 0
+        face = pts[abs(pts[:, 2] - h * 0.001) < 0.00125]
+        while len(face) >= 65:
+            grid, counts = np.unique(np.round(face[:, :2] / 0.014), axis=0, return_counts=True)
+            loc = grid[counts.argmax()] * 0.014
+            group = face[np.linalg.norm(face[:, :2] - loc, axis=1) < 0.029]
+            xy = np.median(group[:, :2], axis=0)
+            for _ in range(3):
+                region = np.max(abs(face[:, :2] - xy), axis=1) < 0.023
+                group = face[region]
+                if not len(group):
+                    break
+                xy = np.median(group[:, :2], axis=0)
+            if not len(group):
+                break
+            face = face[~region]
+            span = np.ptp(group[:, :2], axis=0)
+            if len(group) < 65 or min(span) < 0.019 or max(span) > 0.046:
+                continue
+            if any(np.linalg.norm(xy - other.xy) < 0.028 for other in found):
+                continue
+            found.append(Top(xy, float(np.median(group[:, 2])), float(np.mean(span))))
+    return sorted(found, key=lambda f: f.xy[0])
+
+
+def edge(points):
+    """Estimate a long straight pushing edge and forward normal from table-relative depth."""
+    xy = points[(points[:, 2] < 0.023) & (abs(points[:, 0]) < 0.35), :2]
+    if len(xy) < 160:
+        return None
+    # Vote for a line using a clipped band. Exclude cube sides and isolated depth spikes.
+    best = 0
+    strip = None
+    for theta in np.deg2rad(np.arange(-24, 25, 1)):
+        direction = np.array([np.cos(theta), np.sin(theta)])
+        normal = np.array([-direction[1], direction[0]])
+        offsets = xy @ normal
+        counts, bins = np.histogram(offsets, bins=100, range=(-0.35, 0.15))
+        votes = np.convolve(counts, np.ones(5), "valid")
+        i = votes.argmax()
+        if votes[i] <= best:
+            continue
+        best = votes[i]
+        strip = xy[abs(offsets - (bins[i] + 0.0125)) < 0.021]
+    if strip is None or len(strip) < 160:
+        return None
+    along = strip - strip.mean(0)
+    axis = np.linalg.svd(along, full_matrices=False)[2][0]
+    if axis[0] < 0:
+        axis = -axis
+    normal = np.array([-axis[1], axis[0]])
+    lo, hi = np.percentile(strip @ axis, [1, 99])
+    if hi - lo < 0.40 or abs(axis[1]) > 0.45:
+        return None
+    return axis * ((lo + hi) / 2) + normal * np.median(strip @ normal), axis, normal
+
+
+def tool(name, description, **props):
+    props["note"] = {"type": "string"}
+    return ToolSpec(
+        name,
+        description,
+        {
+            "type": "object",
+            "properties": props,
+            "required": list(props),
+            "additionalProperties": False,
+        },
+    )
+
+
+INDEX = {"type": "integer", "minimum": 0, "maximum": 2}
+PLACE = tool(
+    "place_block",
+    (
+        "Transfer one visible single block onto a selected support. Checks jaw "
+        "feedback and releases above the measured support. IDs change each "
+        "observation."
+    ),
+    arm={"type": "string", "enum": ["left", "right"]},
+    source=INDEX,
+    support=INDEX,
+)
+SWEEP = tool(
+    "push_edge",
+    (
+        "Push the long straightedge with both arms across the table toward the "
+        "blocks, then withdraw and reset the arms. Use a short stroke only for a "
+        "small residual."
+    ),
+    stroke={"type": "string", "enum": ["full", "short"]},
+)
+
+
+def waypoint(arm, xy, z, yaw, phase, grip=GripperAction.HOLD, speed=0.25):
+    return TCPTarget(
+        pose(xy, z, yaw),
+        GripperCommand(grip),
+        arm=arm,
+        meta={"phase": phase},
+        max_lin_speed_mps=speed,
+        max_ang_speed_rps=1.5,
+        timeout_s=3.0,
+    )
+
+
+class Contact:
+    def __init__(self, mode):
+        if mode not in ("stack", "edge"):
+            raise ValueError("unknown contact mode")
+        self.home = {}
+        self.mode = mode
+        self.tool = PLACE if mode == "stack" else SWEEP
+        self.hint = (
+            (
+                "Use place_block twice, one transfer per decision. Pick the arm on the "
+                "blocks' side (positive x right, negative x left). Prefer a central "
+                "reachable support. After each transfer check top heights. A tower needs "
+                "three layers. Call done once the top is three blocks high."
+            )
+            if mode == "stack"
+            else (
+                "Use push_edge full for the set square, then inspect and call done if "
+                "aligned. Only 8 seconds are available. The tool withdraws both arms."
+            )
+        )
+
+    def measure(self, obs, caps):
+        cloud = surfaces(obs.scene, caps.workspace.table_z)
+        self.tops = blocks(cloud)
+        self.bar = edge(cloud) if self.mode == "edge" else None
+        if not self.home:
+            self.home = {a: s.tcp for a, s in obs.arms.items()}
+        return dict(
+            tops=[
+                dict(
+                    id=i,
+                    xy_m=t.xy.round(4).tolist(),
+                    top_mm=round(t.height * 1000),
+                    width_mm=round(t.width * 1000),
+                )
+                for i, t in enumerate(self.tops)
+            ],
+            edge_visible=self.bar is not None,
+        )
+
+    def plan(self, args, caps):
+        if self.mode == "edge":
+            targets = self.sweep(args["stroke"], caps)
+        else:
+            targets = self.place(args["arm"], args["source"], args["support"], caps)
+        for t in targets:
+            for a in (t, *t.paired):
+                ws = caps.arm(a.arm).workspace
+                if np.any(a.pose.pos < ws.min_xyz) or np.any(a.pose.pos > ws.max_xyz):
+                    raise ValueError("outside workspace")
+        return targets
+
+    def place(self, arm, src, dst, caps):
+        if (
+            arm not in self.home
+            or src == dst
+            or not all(type(i) is int and 0 <= i < min(len(self.tops), 3) for i in [src, dst])
+        ):
+            raise ValueError("choose two different visible IDs and a valid arm")
+        a, b = self.tops[src], self.tops[dst]
+        if a.height > 0.046 or b.height > 0.088:
+            raise ValueError("select a single source and a one or two layer support")
+        z = caps.workspace.table_z
+        grasp = z + a.height * 0.46
+        clear = z + b.height + a.height + 0.037
+        drop = z + b.height + a.height * 0.46 + 0.003
+        yaw = -np.pi / 2
+        q = []
+
+        def add(xy, h, phase, g=GripperAction.HOLD, speed=0.25):
+            q.append(waypoint(arm, xy, h, yaw, phase, g, speed))
+
+        add(a.xy, clear, "approach", GripperAction.OPEN)
+        add(a.xy, grasp, "descend")
+        add(a.xy, grasp, "grasp", GripperAction.CLOSE)
+        add(a.xy, clear, "lift", GripperAction.CLOSE)
+        add(b.xy, clear, "carry", GripperAction.CLOSE)
+        add(b.xy, drop, "place", GripperAction.CLOSE, speed=0.16)
+        add(b.xy, drop, "release", GripperAction.OPEN)
+        add(b.xy, clear + 0.03, "withdraw")
+        add(b.xy + [0, -0.085], clear + 0.03, "inspect")
+        return q
+
+    def sweep(self, stroke, caps):
+        if self.bar is None or stroke not in ("full", "short"):
+            raise ValueError("straight edge unavailable or invalid stroke")
+        center, axis, normal = self.bar
+        z = caps.workspace.table_z
+        depth = max([(b.xy - center) @ normal for b in self.tops] + [0.115])
+        travel = 0.055 if stroke == "short" else np.clip(depth + 0.028, 0.13, 0.235)
+        path = []
+
+        def add(offset, h, phase, speed=0.25, grip=GripperAction.HOLD):
+            pair = [
+                waypoint(
+                    arm,
+                    center + axis * side * 0.155 + normal * offset,
+                    z + h,
+                    -np.pi / 2,
+                    phase,
+                    grip,
+                    speed,
+                )
+                for arm, side in zip(("left", "right"), (-1, 1), strict=True)
+            ]
+            path.append(replace(pair[0], paired=(pair[1],)))
+
+        add(-0.05, 0.08, "approach", grip=GripperAction.CLOSE)
+        add(-0.05, 0.006, "descend")
+        add(travel - 0.03, 0.006, "push", 0.12)
+        add(travel - 0.065, 0.006, "backoff")
+        add(travel - 0.065, 0.14, "withdraw")
+        homes = [
+            TCPTarget(
+                self.home[arm],
+                arm=arm,
+                max_lin_speed_mps=0.25,
+                max_ang_speed_rps=1.5,
+                timeout_s=2,
+                meta={"phase": "reset"},
+            )
+            for arm in ("left", "right")
+        ]
+        path.append(replace(homes[0], paired=(homes[1],)))
+        return path
+
+    def execute(self, targets, execute_target):
+        result = {"phases": []}
+        for target in targets:
+            report = execute_target(target)
+            phase = target.meta["phase"]
+            travel = report.gripper_travel_end
+            result["phases"].append([phase, report.outcome.value, travel])
+            if report.outcome != ExecutionOutcome.REACHED:
+                break
+            if phase in ("grasp", "lift", "carry") and (travel is None or not 0.24 < travel < 0.95):
+                result["stop"] = "unconfirmed grasp"
+                break
+            if phase == "release" and (travel is None or travel > 0.15):
+                result["stop"] = "unconfirmed release"
+                break
+        return result

@@ -556,6 +556,7 @@ class DirectPolicy:
     ):
         self.session, self.cfg = session, config or DirectConfig()
         self.planar_slide = None
+        self.contact = None
         self.finish_hint = False
         self.budgets = budgets
         self.pending_usage = ModelUsage()
@@ -634,6 +635,7 @@ class DirectPolicy:
         self._sequence_targets = None
         self._sequence_result = None
         self._slide_targets = None
+        self._contact_targets = None
         self._clear_look()
         state = {
             "task": self.instruction,
@@ -899,12 +901,17 @@ class DirectPolicy:
                     "need not be robot-left. Estimate reference locations from RGB; "
                     "no object state or native score is available."
                 )
-            if self.finish_hint:
+            if self.finish_hint and (self.contact is None or self.contact.mode != "edge"):
                 system += (
                     "\nThe trial requires both arms home. Calling done triggers automatic return. "
                     "Reserve a call and 4 simulated seconds for done. Release objects first. "
                     "Do not spend the last call waiting or verifying a stable placement."
                 )
+            if self.contact is not None:
+                estimate = self.contact.measure(observation, self.caps)
+                tool_specs.append(self.contact.tool)
+                system += "\n" + self.contact.hint
+                blocks.append(TextBlock(f"Current depth estimates: {estimate}"))
             if self.planar_slide is not None:
                 from rung.adapters.robodojo.planar import SLIDE
 
@@ -968,6 +975,10 @@ class DirectPolicy:
                 "native_session_id": self.session.session_id,
                 "native_turn": self.session.turn,
             }
+            if self.contact is not None and call.name == self.contact.tool.name:
+                self._contact_targets = self.contact.plan(args, self.caps)
+                self._accepted_call_id = call.id
+                return Decision(call.name, args["note"], payload=payload)
             if call.name == "slide_t" and self.planar_slide is not None:
                 self._slide_targets = self.planar_slide.plan(args["arm"], args["mode"], self.caps)
                 self._accepted_call_id = call.id
@@ -1636,6 +1647,10 @@ class DirectPolicy:
         after the partial result is recorded. ``observe`` (the embodiment's) lets a look
         capture the view at its viewpoint before returning.
         """
+        if getattr(self, "_contact_targets", None):
+            targets, self._contact_targets = self._contact_targets, None
+            self._sequence_result = self.contact.execute(targets, execute_target)
+            return
         if getattr(self, "_slide_targets", None):
             targets, self._slide_targets = self._slide_targets, None
             self._sequence_result = self.planar_slide.execute(

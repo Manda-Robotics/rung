@@ -602,3 +602,58 @@ def test_slide_corrects_measured_slip_before_release(monkeypatch):
     for delta in [[0.003, 0, 0], [0.03, 0, 0], [0.011, 0, 0.4]]:
         measured = slide.pad + delta
         assert slide.correction(None, caps, targets[-2]) is None
+
+
+def test_contact_surfaces_and_plans():
+    from rung.adapters.robodojo.contact import Contact, blocks, edge
+
+    def patch(x, y, z, w=0.035, d=0.035):
+        u, v = np.mgrid[-w / 2 : w / 2 : 0.001, -d / 2 : d / 2 : 0.001]
+        return np.column_stack([x + u.ravel(), y + v.ravel(), np.full(u.size, z)])
+
+    cloud = np.vstack(
+        [patch(-0.2, -0.08, 0.035), patch(-0.1, -0.04, 0.070), patch(0, -0.18, 0.012, 0.55, 0.022)]
+    )
+    caps = RoboDojoCodec().capabilities
+    c = Contact("stack")
+    c.tops = blocks(cloud)
+    assert [b.height for b in c.tops] == pytest.approx([0.035, 0.070])
+    c.home = {
+        "left": Pose([-0.2, -0.15, 1], [1, 0, 0, 0]),
+        "right": Pose([0.2, -0.15, 1], [1, 0, 0, 0]),
+    }
+    with pytest.raises(ValueError):
+        c.plan(dict(arm="left", source=1, support=0), caps)
+    q = c.plan(dict(arm="left", source=0, support=1), caps)
+    assert q[5].pose.pos[2] - q[1].pose.pos[2] == pytest.approx(0.073)
+    e = Contact("edge")
+    e.bar = edge(cloud)
+    e.home = c.home
+    e.tops = c.tops
+    assert e.bar[0] == pytest.approx([0, -0.18], abs=0.002)
+    for t in q + e.plan({"stroke": "full"}, caps):
+        validate_target(t, caps)
+
+
+def test_contact_empty_grasp_stops_before_lift(monkeypatch):
+    from rung.adapters.robodojo import contact
+
+    session = Scripted(
+        [
+            ("place_block", dict(arm="left", source=0, support=1, note="stack")),
+            ("done", {"note": "stop"}),
+        ]
+    )
+    policy = DirectPolicy(session, DirectConfig(bimanual=True))
+    policy.contact = contact.Contact("stack")
+    monkeypatch.setattr(
+        contact,
+        "blocks",
+        lambda pts: [contact.Top(np.array([x, -0.1]), 0.035, 0.035) for x in (-0.22, -0.12)],
+    )
+    model = RungRoboDojoModel(lambda emb: policy)
+    run_rpc_episode(model, FakeRoboDojo(image_size=(32, 24)))
+    assert not model.errors
+    receipt = session.receipts[0]["c1"]["sequence_result"]
+    assert receipt["stop"] == "unconfirmed grasp"
+    assert receipt["phases"][-1][0] == "grasp"

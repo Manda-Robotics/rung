@@ -53,6 +53,10 @@ class Model(ModelTemplate):
             )
 
             policy.finish_hint = os.environ.get("RUNG_RETURN_HOME_ON_DONE") == "1"
+            if mode := os.environ.get("RUNG_CONTACT_MODE"):
+                from rung.adapters.robodojo.contact import Contact
+
+                policy.contact = Contact(mode)
             if os.environ.get("RUNG_PLANAR_SLIDE") == "1":
                 from rung.adapters.robodojo.planar import PlanarSlide
 
