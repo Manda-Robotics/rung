@@ -626,6 +626,10 @@ def test_contact_surfaces_and_plans():
         c.plan(dict(arm="left", source=1, support=0), caps)
     q = c.plan(dict(arm="left", source=0, support=1), caps)
     assert q[5].pose.pos[2] - q[1].pose.pos[2] == pytest.approx(0.073)
+    assert q[-2].meta["phase"] == "withdraw"
+    assert q[-1].meta["phase"] == "reset"
+    assert q[-1].pose is c.home["left"]
+    assert q[-1].paired[0].pose is c.home["right"]
     e = Contact("edge")
     e.bar = edge(cloud)
     e.home = c.home
@@ -688,3 +692,36 @@ def test_contact_interruption_keeps_completed_phases(tool):
         "interrupted": True,
     }
     assert getattr(policy, "_" + tool + "_targets") is None
+
+
+def test_stage_only_when_split_and_no_shared_support():
+    from rung.adapters.robodojo.contact import Contact, Top
+
+    caps = RoboDojoCodec().capabilities
+    c = Contact("stack")
+    c.home = {"left": None, "right": None}
+    c.tops = [Top(np.array([x, -0.09]), 0.035, 0.035) for x in (-0.32, -0.1, 0.29)]
+    plan = c.staging(caps)
+    assert plan["support"] == -1
+    assert plan["source"] == 1
+    with pytest.raises(ValueError):
+        c.plan(dict(arm="right", source=2, support=-1), caps)
+    q = c.plan(plan, caps)
+    for target in q:
+        validate_target(target, caps)
+    assert q[5].pose.pos[:2] == pytest.approx([0, -0.22])
+    c.tops[1] = Top(q[5].pose.pos[:2], 0.035, 0.035)
+    assert c.staging(caps) is None
+    with pytest.raises(ValueError):
+        c.plan(plan, caps)
+
+
+def test_staging_skips_same_side_and_existing_towers():
+    from rung.adapters.robodojo.contact import Contact, Top
+
+    caps = RoboDojoCodec().capabilities
+    c = Contact("stack")
+    c.tops = [Top(np.array([x, -0.01]), 0.03, 0.03) for x in (0.12, 0.28, 0.40)]
+    assert c.staging(caps) is None
+    c.tops[0] = Top(np.array([-0.31, -0.1]), 0.06, 0.03)
+    assert c.staging(caps) is None

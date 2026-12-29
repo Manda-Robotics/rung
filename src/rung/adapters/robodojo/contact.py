@@ -121,11 +121,11 @@ PLACE = tool(
     (
         "Transfer one visible single block onto a selected support. Checks jaw "
         "feedback and releases above the measured support. IDs change each "
-        "observation."
+        "observation. Use support=-1 only for the suggested table staging move."
     ),
     arm={"type": "string", "enum": ["left", "right"]},
     source=INDEX,
-    support=INDEX,
+    support={**INDEX, "minimum": -1},
 )
 SWEEP = tool(
     "push_edge",
@@ -159,7 +159,10 @@ class Contact:
         self.tool = PLACE if mode == "stack" else SWEEP
         self.hint = (
             (
-                "Use place_block twice, one transfer per decision. Pick the arm on the "
+                "If stage_base is suggested, FIRST use place_block with the suggested arm, "
+                "source and support=-1 to relocate the base. Then put the remaining two "
+                "blocks on that base, using the arm nearest each source. "
+                "Otherwise use place_block twice, one transfer per decision. Pick the arm on the "
                 "blocks' side (positive x right, negative x left). Prefer a central "
                 "reachable support. After each transfer check top heights. A tower needs "
                 "three layers. Call done once the top is three blocks high."
@@ -188,6 +191,7 @@ class Contact:
                 for i, t in enumerate(self.tops)
             ],
             edge_visible=self.bar is not None,
+            stage_base=self.staging(caps) if self.mode == "stack" else None,
         )
 
     def plan(self, args, caps):
@@ -202,24 +206,65 @@ class Contact:
                     raise ValueError("outside workspace")
         return targets
 
+    def staging(self, caps):
+        """Propose a base within conservative reach of both arms for split scenes."""
+        if len(self.tops) != 3 or any(t.height > 0.046 for t in self.tops):
+            return None
+        arms = ("left", "right")
+        bases = np.array([caps.arm(arm).base.pos[:2] for arm in arms])
+        xy = np.array([t.xy for t in self.tops])
+        distances = np.linalg.norm(xy[:, None] - bases, axis=2)
+        # Reuse an existing support if both arms can reach it, or one arm
+        # can service the whole scene. Rectangular workspaces overestimate reach.
+        if len(set(distances.argmin(1))) == 1 or distances.max(1).min() <= 0.43:
+            return None
+        center = bases.mean(0)
+        for offset in (0.23, 0.19, 0.27):
+            goal = center + [0, offset]
+            if np.linalg.norm(xy - goal, axis=1).min() < 0.09:
+                continue
+            src = int(np.argmin(np.linalg.norm(xy - goal, axis=1)))
+            return dict(
+                arm=arms[distances[src].argmin()],
+                source=src,
+                support=-1,
+                target_xy_m=goal.round(4).tolist(),
+            )
+        return None
+
     def place(self, arm, src, dst, caps):
         if (
             arm not in self.home
             or src == dst
-            or not all(type(i) is int and 0 <= i < min(len(self.tops), 3) for i in [src, dst])
+            or type(src) is not int
+            or type(dst) is not int
+            or not 0 <= src < min(len(self.tops), 3)
         ):
-            raise ValueError("choose two different visible IDs and a valid arm")
-        a, b = self.tops[src], self.tops[dst]
+            raise ValueError("choose a visible source and a valid arm")
+        a = self.tops[src]
+        if dst == -1:
+            plan = self.staging(caps)
+            if plan is None or arm != plan["arm"] or src != plan["source"]:
+                raise ValueError("use the current staging suggestion only")
+            b = Top(np.array(plan["target_xy_m"]), 0, 0)
+        elif 0 <= dst < min(len(self.tops), 3):
+            b = self.tops[dst]
+        else:
+            raise ValueError("choose a visible support")
         if a.height > 0.046 or b.height > 0.088:
             raise ValueError("select a single source and a one or two layer support")
         z = caps.workspace.table_z
         grasp = z + a.height * 0.46
-        clear = z + b.height + a.height + 0.037
+        clear = z + max(b.height, a.height) + a.height + 0.025
+        # A table transfer need only clear another single block. Minimize
+        # vertical extension while the arm is at the edge of its reach.
+        if dst == -1:
+            clear = z + a.height * 1.6 + 0.012
         drop = z + b.height + a.height * 0.46 + 0.003
         yaw = -np.pi / 2
         q = []
 
-        def add(xy, h, phase, g=GripperAction.HOLD, speed=0.25):
+        def add(xy, h, phase, g=GripperAction.HOLD, speed=0.30):
             q.append(waypoint(arm, xy, h, yaw, phase, g, speed))
 
         add(a.xy, clear, "approach", GripperAction.OPEN)
@@ -230,9 +275,17 @@ class Contact:
         add(b.xy, drop, "place", GripperAction.CLOSE, speed=0.16)
         add(b.xy, drop, "release", GripperAction.OPEN)
         add(b.xy, clear + 0.03, "withdraw")
+        # Once the top layer is released and the fingers are clear, both
+        # wrists can retreat concurrently instead of waiting for another turn.
+        if b.height > 0.046 and all(self.home.get(k) is not None for k in ("left", "right")):
+            q.append(self.reset_target())
+            return q
         # Move toward the active arm's base to clear the overhead sightline.
         # A low wrist can mask both the new tower and the remaining source.
-        inspect = b.xy + [0.02 if arm == "right" else -0.02, -0.135]
+        direction = caps.arm(arm).base.pos[:2] - b.xy
+        inspect = b.xy + direction * min(0.7, 0.15 / max(np.linalg.norm(direction), 0.01))
+        if dst == -1:
+            inspect[0] = caps.arm(arm).base.pos[0] * 0.70
         inspect[1] = max(inspect[1], caps.arm(arm).workspace.min_xyz[1] + 0.01)
         add(inspect, clear + 0.11, "inspect")
         return q
@@ -266,6 +319,10 @@ class Contact:
         add(travel - 0.03, 0.006, "push", 0.12)
         add(travel - 0.065, 0.006, "backoff")
         add(travel - 0.065, 0.14, "withdraw")
+        path.append(self.reset_target())
+        return path
+
+    def reset_target(self):
         homes = [
             TCPTarget(
                 self.home[arm],
@@ -277,8 +334,7 @@ class Contact:
             )
             for arm in ("left", "right")
         ]
-        path.append(replace(homes[0], paired=(homes[1],)))
-        return path
+        return replace(homes[0], paired=(homes[1],))
 
     def execute(self, targets, execute_target, *, result=None):
         if result is None:
