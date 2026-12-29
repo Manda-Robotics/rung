@@ -37,3 +37,7 @@ All 18 graded runs used one L40S, Isaac Sim 5.1, dual ARX X5, 25 Hz, seed 0, Rob
 These are two development layouts, each tried once per model per revision. They informed the controller design. They cannot establish a held-out success rate, model ranking or general contact capability. The original baseline spanned two GPUs and used an older harness. To assess transfer, freeze the code and run unseen layouts, extra seeds, occlusions and contact variations.
 
 Two earlier hosts failed CUDA before inference. A separate calibration attempt on another L40S reached step 600 without passing. The provider rate-limited a transfer and the guard stopped the worker. Only the partial trace, checks and local replies survived. It is excluded from both rounds.
+
+## Held-out evaluation
+
+See the [nine-layout study](robodojo-held-out.md) for a frozen three-model comparison on unseen layouts, including Align Blocks and a depth-guided stacking tool.
