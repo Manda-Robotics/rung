@@ -725,3 +725,69 @@ def test_staging_skips_same_side_and_existing_towers():
     assert c.staging(caps) is None
     c.tops[0] = Top(np.array([-0.31, -0.1]), 0.06, 0.03)
     assert c.staging(caps) is None
+
+
+@pytest.mark.parametrize("tool", ["place_block", "slide_t"])
+@pytest.mark.parametrize("completed", [0, 1, 3])
+def test_finalized_contact_receipts(monkeypatch, tool, completed):
+    """Stop inside dispatch, then inspect the receipt delivered by loop finalization."""
+    from rung.adapters.robodojo.contact import Contact, waypoint
+    from rung.adapters.robodojo.planar import PlanarSlide
+    from rung.contracts.action import ExecutionOutcome, ExecutionReport
+    from rung.loop import EpisodeStopped, Limits, run_episode
+
+    args = dict(source=0, support=1) if tool == "place_block" else dict(mode="full")
+    session = Scripted([(tool, dict(arm="left", note="test", **args))])
+    policy = DirectPolicy(session, DirectConfig(bimanual=True))
+    if tool == "place_block":
+        controller = policy.contact = Contact("stack")
+    else:
+        controller = policy.planar_slide = PlanarSlide()
+    phases = ["approach", "descend", "clear"]
+    targets = [waypoint("left", [-0.2, -0.1], 0.9, 0, phase) for phase in phases]
+    monkeypatch.setattr(controller, "measure", lambda *_: {})
+    monkeypatch.setattr(controller, "plan", lambda *_: targets)
+    codec = RoboDojoCodec()
+    obs = codec.observation(FakeRoboDojo(image_size=(32, 24)).get_obs(), 0.0)
+    dispatched = []
+
+    def execute(target):
+        dispatched.append(target.id)
+        if len(dispatched) > completed:
+            raise EpisodeStopped()
+        return ExecutionReport(
+            target.id,
+            ExecutionOutcome.REACHED,
+            0,
+            0.04,
+            target.pose,
+            0,
+            "x",
+            gripper_travel_end=0.01,
+        )
+
+    def grade():
+        assert len(session.receipts) == 1
+        return False, {"marker": "external"}
+
+    env = types.SimpleNamespace(
+        instruction="test",
+        capabilities=codec.capabilities,
+        reset=lambda _: obs,
+        observe=lambda: obs,
+        execute=execute,
+        grade=grade,
+    )
+    result = run_episode(env, policy, task="test", limits=Limits(max_decisions=1))
+    interrupted = completed < len(targets)
+    assert result.end_reason == (EndReason.EXTERNAL if interrupted else EndReason.DECISIONS)
+    assert result.success is False and result.grade_detail == {"marker": "external"}
+    assert dispatched == [t.id for t in targets[: completed + 1]]
+    assert not session.pending and session.turn == 1
+    receipt = session.receipts[0]["c1"]
+    assert receipt["accepted"] and receipt["episode_end_reason"] == str(result.end_reason)
+    assert receipt["sequence_result"]["phases"] == [
+        [p, "reached", 0.01] for p in phases[:completed]
+    ]
+    assert receipt["sequence_result"].get("interrupted", False) is interrupted
+    assert receipt["last_execution_feedback"].get("interrupted", False) is interrupted
