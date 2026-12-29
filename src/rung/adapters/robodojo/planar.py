@@ -207,8 +207,9 @@ class PlanarSlide:
             return None
         return Pose(pos, release.pose.quat)
 
-    def execute(self, targets, execute_target, observe, caps):
-        result = {"phases": []}
+    def execute(self, targets, execute_target, observe, caps, *, result=None):
+        if result is None:
+            result = {"phases": []}
         offset = None
         for target in targets:
             phase = target.meta["phase"]

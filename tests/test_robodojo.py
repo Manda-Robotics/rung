@@ -657,3 +657,34 @@ def test_contact_empty_grasp_stops_before_lift(monkeypatch):
     receipt = session.receipts[0]["c1"]["sequence_result"]
     assert receipt["stop"] == "unconfirmed grasp"
     assert receipt["phases"][-1][0] == "grasp"
+
+
+@pytest.mark.parametrize("tool", ["contact", "slide"])
+def test_contact_interruption_keeps_completed_phases(tool):
+    from rung.adapters.robodojo.contact import Contact, waypoint
+    from rung.adapters.robodojo.planar import PlanarSlide
+    from rung.contracts.action import ExecutionOutcome
+    from rung.loop import _LimitReached
+
+    policy = DirectPolicy(Scripted([]), DirectConfig(bimanual=True))
+    policy.caps = RoboDojoCodec().capabilities
+    policy.contact = Contact("stack")
+    policy.planar_slide = PlanarSlide()
+    t = waypoint("left", [-0.2, -0.1], 0.9, 0, "approach")
+    setattr(policy, "_" + tool + "_targets", [t, t, t])
+    calls = []
+
+    def act(target):
+        calls.append(target)
+        if len(calls) > 1:
+            raise _LimitReached("horizon")
+        return types.SimpleNamespace(outcome=ExecutionOutcome.REACHED, gripper_travel_end=0.01)
+
+    with pytest.raises(_LimitReached):
+        policy.execute_decision(None, act)
+    assert len(calls) == 2
+    assert policy._sequence_result == {
+        "phases": [["approach", "reached", 0.01]],
+        "interrupted": True,
+    }
+    assert getattr(policy, "_" + tool + "_targets") is None

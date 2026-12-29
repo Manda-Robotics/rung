@@ -1647,15 +1647,23 @@ class DirectPolicy:
         after the partial result is recorded. ``observe`` (the embodiment's) lets a look
         capture the view at its viewpoint before returning.
         """
-        if getattr(self, "_contact_targets", None):
-            targets, self._contact_targets = self._contact_targets, None
-            self._sequence_result = self.contact.execute(targets, execute_target)
-            return
-        if getattr(self, "_slide_targets", None):
-            targets, self._slide_targets = self._slide_targets, None
-            self._sequence_result = self.planar_slide.execute(
-                targets, execute_target, observe, self.caps
-            )
+        contact = getattr(self, "_contact_targets", None)
+        slide = getattr(self, "_slide_targets", None)
+        if contact or slide:
+            # Finalization must see completed phases even when the loop interrupts.
+            result = self._sequence_result = {"phases": []}
+            try:
+                if contact:
+                    self._contact_targets = None
+                    self.contact.execute(contact, execute_target, result=result)
+                else:
+                    self._slide_targets = None
+                    self.planar_slide.execute(
+                        slide, execute_target, observe, self.caps, result=result
+                    )
+            except BaseException:
+                result["interrupted"] = True
+                raise
             return
         if getattr(self, "_look_targets", None):
             return self._execute_look(execute_target, observe)

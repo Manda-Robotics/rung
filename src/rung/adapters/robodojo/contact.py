@@ -280,8 +280,9 @@ class Contact:
         path.append(replace(homes[0], paired=(homes[1],)))
         return path
 
-    def execute(self, targets, execute_target):
-        result = {"phases": []}
+    def execute(self, targets, execute_target, *, result=None):
+        if result is None:
+            result = {"phases": []}
         for target in targets:
             report = execute_target(target)
             phase = target.meta["phase"]
