@@ -209,3 +209,19 @@ an object in place.
 Record the setting alongside the profile. The post-policy motion is logged
 in `return_home.jsonl` in the episode directory. Only the simulator determines
 whether the task passed.
+
+### Experimental planar contact in simulation
+
+For the dual X5 Push T task, set `RUNG_PLANAR_SLIDE=1` in the Direct policy
+process to expose `slide_t`. The model selects an arm and full or trim motion.
+The controller estimates the red piece and gray pad from the calibrated head
+RGB-D view, closes opposing fingertips around the stem, slides at table height
+and checks for slip before releasing. If the scene is obscured, obtain a clear
+view before retrying. This assumes a fixed camera, a stationary pad and the
+simulated T dimensions. Keep it disabled on other tasks.
+
+Set `RUNG_RETURN_HOME_ON_DONE=1` to prompt Direct to reserve a decision for
+completion and trigger the simulator's arm return after an explicit done.
+Use 24 simulated seconds for Push T, 22 for stack_blocks and 12 model calls
+for the [matched experiment](../../docs/robodojo-contact.md). Native success
+still requires the independent task checks. Both switches default to off.
