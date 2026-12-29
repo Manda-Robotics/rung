@@ -35,3 +35,7 @@ Each trial used a fresh subscription session for claude-opus-5, gemini-helium-lo
 The 27 cells took 34 attempts including seven retries. There were 25 runs with verified model replies, eight graded client interruptions and one disconnect without a recovered grade (Claude stacking 46). Three of the eight client interruptions recorded zero policy decisions. The three fresh retries with verified responses were Claude and Astra stacking 46 and Claude Push T 23. All failed. Each of the two remaining Astra cells had three interrupted attempts with native failure grades. The review shows the first attempt with accepted decisions for each of those two, labeled interrupted. All grades are preserved separately from development and later diagnostics.
 
 The [split file](robodojo-held-out.json) maps numeric layout IDs to expected file digests. IDs 0 and 1 belong to development. The evaluation runner selected one file at a time in the upstream seed manager. It raised the internal cost estimate limit to $10 per episode for consistent subscription call limits. For deployment steps see the [RoboDojo guide](../deploy/robodojo/README.md).
+
+## Follow-up
+
+The [revised stacking evaluation](robodojo-stacking.md) separates reruns on known failures from three new layouts.
