@@ -230,7 +230,11 @@ class Contact:
         add(b.xy, drop, "place", GripperAction.CLOSE, speed=0.16)
         add(b.xy, drop, "release", GripperAction.OPEN)
         add(b.xy, clear + 0.03, "withdraw")
-        add(b.xy + [0, -0.085], clear + 0.03, "inspect")
+        # Move toward the active arm's base to clear the overhead sightline.
+        # A low wrist can mask both the new tower and the remaining source.
+        inspect = b.xy + [0.02 if arm == "right" else -0.02, -0.135]
+        inspect[1] = max(inspect[1], caps.arm(arm).workspace.min_xyz[1] + 0.01)
+        add(inspect, clear + 0.11, "inspect")
         return q
 
     def sweep(self, stroke, caps):
