@@ -39,3 +39,5 @@ The [split file](robodojo-held-out.json) maps numeric layout IDs to expected fil
 ## Follow-up
 
 The [revised stacking evaluation](robodojo-stacking.md) separates reruns on known failures from three new layouts.
+
+The [cross-arm study](robodojo-cross-arm.md) revisits Push T 23, then measures recovery and task completion on nine additional layouts.
