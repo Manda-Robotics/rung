@@ -257,8 +257,14 @@ class PlanarSlide:
         add(0, 0, GripperAction.HOLD, "descend", 0.12)
         add(0, 0, GripperAction.CLOSE, "contact")
         n = max(1, int(np.ceil(max(np.linalg.norm(delta) / 0.06, abs(turn) / 0.32))))
+        # Leave time for withdrawal and home on long transfers. Only raise
+        # the simulated translation limit, retaining short trims and turn limits.
+        long_stroke = mode == "full" and (
+            np.linalg.norm(delta) > 0.35 or (handoff and np.linalg.norm(self.pad[:2] - xy) > 0.55)
+        )
+        speed = 0.165 if long_stroke else 0.105
         for f in np.linspace(1 / n, 1, n):
-            add(f, 0, GripperAction.CLOSE, "slide", 0.105)
+            add(f, 0, GripperAction.CLOSE, "slide", speed)
         add(1, 0, GripperAction.OPEN, "release")
         add(1, 0.13, GripperAction.HOLD, "clear")
         if handoff:

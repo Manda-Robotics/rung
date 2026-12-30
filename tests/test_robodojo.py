@@ -962,3 +962,17 @@ def test_handoff_requires_verified_open_before_parking(travel, blocked):
     else:
         assert sent == ["release", "reopen"]
         assert result["stop"] == "release incomplete"
+
+
+def test_long_slide_reserves_time_without_speeding_up_trims():
+    from rung.adapters.robodojo.planar import PlanarSlide
+
+    slide = PlanarSlide()
+    caps = RoboDojoCodec().capabilities
+    slide.part = np.array([0.0, -0.22, 0.0])
+    slide.pad = np.array([0.4, -0.1, 0.12])
+    for mode, speed in [("full", 0.165), ("trim", 0.105)]:
+        q = slide.plan("right", mode, caps)
+        strokes = [t for t in q if t.meta["phase"] == "slide"]
+        assert strokes and all(t.max_lin_speed_mps == speed for t in strokes)
+        assert all(t.max_ang_speed_rps == 1.35 for t in strokes)
