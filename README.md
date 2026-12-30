@@ -91,6 +91,10 @@ All three subscription clients completed the [same simulated RoboDojo pickup](do
 in separate graded episodes. See the [SSH instructions](deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
 to keep sign-ins on your workstation while Isaac Sim runs remotely.
 
+The [contact study](docs/robodojo-contact-verification.md) follows all three clients
+through stacking and two-arm slides. It separates development cases from fresh layouts
+and documents failures during withdrawal and return to home.
+
 ### Claude Direct
 
 [Use Claude Code with your own subscription](docs/claude-direct.md) or select

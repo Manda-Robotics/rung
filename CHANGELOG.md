@@ -4,6 +4,11 @@
 
 ### Added
 
+- [Subscription clients](docs/subscriptions.md) for Claude Code, Antigravity and Codex
+  with explicit model selection and a workstation relay for remote simulation.
+- Experimental dual-X5 manipulation tools for tabletop handoffs, wrist-based contact
+  checks, loaded reach estimates and verified release. The [contact study](docs/robodojo-contact-verification.md)
+  records native grades and known limitations.
 - **Two arms.** RoboDojo's dual ARX X5 rig (`rung.adapters.robodojo`) on Isaac Sim 5.1,
   through RoboDojo's stock XPolicyLab policy server, graded by RoboDojo's own `run_reward`.
   The shared two-arm bridge (`rung.adapters.bimanual`) turns per-arm TCP targets into
