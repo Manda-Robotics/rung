@@ -581,6 +581,11 @@ class DirectPolicy:
             raise ValueError("bimanual profile needs an embodiment that declares two arms")
         self.instruction, self.caps = instruction, capabilities
         self.session.reset()
+        if self.planar_slide is not None:
+            self.planar_slide.home.clear()
+            self.planar_slide.pad = self.planar_slide.part = None
+        if self.contact is not None:
+            self.contact.home.clear()
         self.pending_usage = ModelUsage()
         self._accepted_call_id = None
         self._geometry_receipt = None
@@ -918,8 +923,10 @@ class DirectPolicy:
                 estimate = self.planar_slide.measure(observation, self.caps)
                 tool_specs.append(SLIDE)
                 system += (
-                    "\nUse slide_t for planar contact. Prefer full initially. Choose an arm "
-                    "that reaches both. Use trim for small residuals. The T must not "
+                    "\nUse slide_t for planar contact. Use full with suggested_arm. "
+                    "When handoff_to is set, full stages the T and parks the donor. "
+                    "After remeasurement, use full with the receiver. "
+                    "Use trim for small residuals. The T must not "
                     "lift. When aligned within 4 mm and 5 degrees, call done promptly. "
                     "Measurements are visual estimates, not grader feedback."
                 )

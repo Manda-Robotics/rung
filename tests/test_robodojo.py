@@ -791,3 +791,56 @@ def test_finalized_contact_receipts(monkeypatch, tool, completed):
     ]
     assert receipt["sequence_result"].get("interrupted", False) is interrupted
     assert receipt["last_execution_feedback"].get("interrupted", False) is interrupted
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_slide_crosses_via_remeasured_pose(side):
+    from rung.adapters.robodojo.planar import PlanarSlide
+
+    slide = PlanarSlide()
+    caps = RoboDojoCodec().capabilities
+    slide.part = np.array([0.30 * side, -0.16, -2.0])
+    slide.pad = np.array([-0.24 * side, -0.18, 1.4])
+    arm, receiver = slide.route(caps)
+    assert {arm, receiver} == {"left", "right"}
+    slide.home[arm] = Pose([0.30 * side, -0.2, 1.0], [1, 0, 0, 0])
+    with pytest.raises(ValueError):
+        slide.plan(receiver, "full", caps)
+    first = slide.plan(arm, "full", caps)
+    assert [t.meta["phase"] for t in first[-3:]] == ["release", "clear", "park"]
+    assert abs(first[-3].pose.pos[0]) < 0.03
+    slide.part = np.array([0.012, -0.207, -3.3])
+    assert slide.route(caps) == (receiver, None)
+    second = slide.plan(receiver, "full", caps)
+    assert second[-1].meta["phase"] == "clear"
+    for t in first + second:
+        validate_target(t, caps)
+
+
+@pytest.mark.parametrize(
+    "gap,travel,expected", [(0.012, 0.01, True), (0.12, 0.01, False), (0.01, 0.5, False)]
+)
+def test_retry_only_nearby_open_approach(gap, travel, expected):
+    from rung.adapters.robodojo.contact import Contact, waypoint
+    from rung.contracts.action import ExecutionOutcome
+
+    c = Contact("stack")
+    caps = RoboDojoCodec().capabilities
+    c.bases = {"left": caps.arm("left").base.pos}
+    seen = []
+
+    def act(t):
+        validate_target(t, caps)
+        seen.append(t.meta["phase"])
+        return types.SimpleNamespace(
+            outcome=ExecutionOutcome.BLOCKED if len(seen) == 1 else ExecutionOutcome.REACHED,
+            gripper_travel_end=travel,
+            residual_m=gap,
+            final_tcp=t.pose,
+        )
+
+    c.execute(
+        [waypoint("left", [-0.1, -0.15], 0.86, -1.57, phase) for phase in ("approach", "descend")],
+        act,
+    )
+    assert seen == (["approach", "retract", "reapproach", "descend"] if expected else ["approach"])

@@ -155,6 +155,7 @@ class Contact:
         if mode not in ("stack", "edge"):
             raise ValueError("unknown contact mode")
         self.home = {}
+        self.bases = {}
         self.mode = mode
         self.tool = PLACE if mode == "stack" else SWEEP
         self.hint = (
@@ -175,6 +176,7 @@ class Contact:
         )
 
     def measure(self, obs, caps):
+        self.bases = {arm: caps.arm(arm).base.pos for arm in obs.arms}
         cloud = surfaces(obs.scene, caps.workspace.table_z)
         self.tops = blocks(cloud)
         self.bar = edge(cloud) if self.mode == "edge" else None
@@ -344,6 +346,36 @@ class Contact:
             phase = target.meta["phase"]
             travel = report.gripper_travel_end
             result["phases"].append([phase, report.outcome.value, travel])
+            if (
+                phase == "approach"
+                and self.mode == "stack"
+                and report.outcome == ExecutionOutcome.BLOCKED
+                and report.gripper_travel_end is not None
+                and report.gripper_travel_end < 0.12
+                and report.residual_m <= 0.055
+                and target.arm in self.bases
+            ):
+                # Retreat toward the shoulder before approaching from lower down.
+                # Never retry a blocked descent, grasp or loaded motion.
+                base = self.bases[target.arm]
+                xy = target.pose.pos[:2]
+                z = base[2] + 0.056
+                if report.final_tcp.pos[2] < z or target.pose.pos[2] < z:
+                    break
+                for label, pos in (("retract", xy + 0.16 * (base[:2] - xy)), ("reapproach", xy)):
+                    retry = waypoint(
+                        target.arm, pos, z, -np.pi / 2, label, GripperAction.OPEN, 0.20
+                    )
+                    report = execute_target(retry)
+                    travel = report.gripper_travel_end
+                    result["phases"].append([label, report.outcome.value, travel])
+                    if (
+                        report.outcome != ExecutionOutcome.REACHED
+                        or travel is None
+                        or travel >= 0.12
+                    ):
+                        result["stop"] = "approach recovery failed"
+                        return result
             if report.outcome != ExecutionOutcome.REACHED:
                 break
             if phase in ("grasp", "lift", "carry") and (travel is None or not 0.24 < travel < 0.95):

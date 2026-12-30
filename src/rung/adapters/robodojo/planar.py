@@ -125,8 +125,30 @@ class PlanarSlide:
     def __init__(self):
         self.pad = None
         self.part = None
+        self.home = {}
+
+    def route(self, caps):
+        """Split a move only when neither workspace covers the whole slide."""
+
+        def covers(arm, xy):
+            ws = caps.arm(arm).workspace
+            return np.all(xy >= ws.min_xyz[:2] + 0.012) and np.all(xy <= ws.max_xyz[:2] - 0.012)
+
+        arms = ("left", "right")
+        donors = [a for a in arms if covers(a, self.part[:2])]
+        receivers = [a for a in arms if covers(a, self.pad[:2])]
+        shared = [a for a in donors if a in receivers]
+        if shared:
+            return min(
+                shared, key=lambda a: np.linalg.norm(self.part[:2] - caps.arm(a).base.pos[:2])
+            ), None
+        if not donors or not receivers:
+            return None, None
+        return donors[0], receivers[0]
 
     def measure(self, obs, caps):
+        if not self.home:
+            self.home = {arm: state.tcp for arm, state in obs.arms.items()}
         z = caps.workspace.table_z
         if self.pad is None:
             self.pad = fit(obs.scene, z, True)
@@ -136,6 +158,8 @@ class PlanarSlide:
         delta = self.pad - self.part
         return dict(
             visible=True,
+            suggested_arm=self.route(caps)[0],
+            handoff_to=self.route(caps)[1],
             center_xy_m=self.part[:2].tolist(),
             pad_xy_m=self.pad[:2].tolist(),
             error_mm=round(float(np.linalg.norm(delta[:2]) * 1000), 1),
@@ -152,6 +176,16 @@ class PlanarSlide:
         xy = self.part[:2]
         delta = self.pad[:2] - xy
         turn = angle(self.pad[2] - self.part[2])
+        donor, receiver = self.route(caps)
+        handoff = receiver is not None and mode == "full"
+        if handoff:
+            if arm != donor or arm not in self.home:
+                raise ValueError("outside reach; use the suggested donor arm")
+            # Leave the part on the table within both radial workspaces.
+            # Split the rotation as well, keeping both wrists away from their limits.
+            bases = np.array([caps.arm(a).base.pos[:2] for a in (arm, receiver)])
+            delta = bases.mean(axis=0) + [0, 0.235] - xy
+            turn *= 0.5
         # Small slides lose travel at release. Compensate in the observed
         # direction of error, capped at four mm even on a long move.
         delta += delta * min(0.75, 0.004 / max(0.001, np.linalg.norm(delta)))
@@ -191,6 +225,17 @@ class PlanarSlide:
             add(f, 0, GripperAction.CLOSE, "slide", 0.105)
         add(1, 0, GripperAction.OPEN, "release")
         add(1, 0.13, GripperAction.HOLD, "clear")
+        if handoff:
+            steps.append(
+                TCPTarget(
+                    self.home[arm],
+                    arm=arm,
+                    max_lin_speed_mps=0.3,
+                    max_ang_speed_rps=1.5,
+                    timeout_s=3,
+                    meta={"phase": "park", "receiver": receiver},
+                )
+            )
         return steps
 
     def correction(self, scene, caps, release):
@@ -213,7 +258,7 @@ class PlanarSlide:
         offset = None
         for target in targets:
             phase = target.meta["phase"]
-            if phase == "release" and observe is not None:
+            if phase == "release" and observe is not None and targets[-1].meta["phase"] != "park":
                 adjusted = self.correction(observe().scene, caps, target)
                 if adjusted is not None:
                     offset = adjusted.pos - target.pose.pos
@@ -246,6 +291,8 @@ class PlanarSlide:
             if phase in ("contact", "slide") and report.gripper_travel_end > 0.97:
                 result["stop"] = "no contact"
                 break
+            if phase == "park":
+                result["remeasure_for"] = target.meta["receiver"]
             if phase == "release" and report.gripper_travel_end > 0.12:
                 result["stop"] = "release incomplete"
                 break
