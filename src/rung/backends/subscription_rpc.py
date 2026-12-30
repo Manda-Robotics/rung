@@ -45,8 +45,10 @@ class Rpc:
         msg = json.loads(line)
         if "id" in msg and "method" in msg:
             raise BackendError("Client requested an external tool or authorization")
-        if msg.get("method") in ("error", "model/rerouted", "account/logout"):
-            raise BackendError("Client error or model change. No action accepted.")
+        # Only report allowlisted event names. Client payloads may contain private data.
+        method = msg.get("method")
+        if method in ("error", "model/rerouted", "account/logout"):
+            raise BackendError(f"Subscription event {method}. No action accepted.")
         return msg
 
     def call(self, method, notify=False, events=None, **params):

@@ -231,3 +231,13 @@ def test_claude_structured_output_is_not_a_robot_tool():
     for calls in [[call, call], [dict(call, name="Bash")], [dict(call, input={})]]:
         with pytest.raises(BackendError):
             response(calls)
+
+
+@pytest.mark.parametrize("event", ["error", "model/rerouted", "account/logout"])
+def test_rpc_reports_only_the_rejected_event(event, tmp_path):
+    stream = rpc.Rpc(None, 1, tmp_path)
+    message = {"method": event, "params": {"message": "sensitive client text"}}
+    stream.buffer.extend((json.dumps(message) + "\n").encode())
+    with pytest.raises(BackendError) as caught:
+        stream.receive()
+    assert str(caught.value) == f"Subscription event {event}. No action accepted."
