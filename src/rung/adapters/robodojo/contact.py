@@ -163,7 +163,9 @@ class Contact:
                 "If stage_base is suggested, FIRST use place_block with the suggested arm, "
                 "source and support=-1 to relocate the base. Then put the remaining two "
                 "blocks on that base, using the arm nearest each source. "
-                "Otherwise use place_block twice, one transfer per decision. Pick the arm on the "
+                "Otherwise follow loaded_transfer when available. It reserves reach for the "
+                "upper layer and picks the longer reach first. Recheck after each transfer. "
+                "If neither is suggested, use place_block twice. Pick the arm on the "
                 "blocks' side (positive x right, negative x left). Prefer a central "
                 "reachable support. After each transfer check top heights. A tower needs "
                 "three layers. Call done once the top is three blocks high."
@@ -194,6 +196,7 @@ class Contact:
             ],
             edge_visible=self.bar is not None,
             stage_base=self.staging(caps) if self.mode == "stack" else None,
+            loaded_transfer=self.transfer(caps) if self.mode == "stack" else None,
         )
 
     def plan(self, args, caps):
@@ -207,6 +210,49 @@ class Contact:
                 if np.any(a.pose.pos < ws.min_xyz) or np.any(a.pose.pos > ws.max_xyz):
                     raise ValueError("outside workspace")
         return targets
+
+    @staticmethod
+    def loaded_reach(arm, xy, height, caps):
+        """Conservative X5 wrist envelope for a vertical loaded approach."""
+        base = caps.arm(arm).base.pos
+        # The flange is above the TCP. Include the withdrawal height so that
+        # an attainable low drop does not strand the wrist over the tower.
+        wrist_height = height + 0.03 + np.linalg.norm(caps.arm(arm).tcp_from_ee.pos)
+        return np.hypot(np.linalg.norm(xy - base[:2]), wrist_height) <= 0.56
+
+    def transfer(self, caps):
+        """Choose the tower support before committing to the first grasp."""
+        if len(self.tops) not in (2, 3) or self.staging(caps):
+            return None
+        singles = [i for i, t in enumerate(self.tops) if t.height <= 0.046]
+        if len(singles) != (1 if len(self.tops) == 2 else 3):
+            return None
+        candidates = []
+        for j, b in enumerate(self.tops):
+            sources = [i for i in singles if i != j]
+            if len(sources) != len(self.tops) - 1 or b.height > 0.088:
+                continue
+            routes = []
+            for i in sources:
+                a = self.tops[i]
+                arm = min(
+                    ("left", "right"), key=lambda k: np.linalg.norm(a.xy - caps.arm(k).base.pos[:2])
+                )
+                base = caps.arm(arm).base.pos[:2]
+                if not self.loaded_reach(
+                    arm, b.xy, b.height + len(sources) * a.height + 0.025, caps
+                ):
+                    break
+                routes.append(
+                    (float(np.linalg.norm(a.xy - base)), i, arm, float(np.linalg.norm(b.xy - base)))
+                )
+            else:
+                _, i, arm, _ = max(routes)
+                candidates.append((max(r[3] for r in routes), j, i, arm))
+        if candidates:
+            _, j, i, arm = min(candidates)
+            return dict(arm=arm, source=i, support=j)
+        return None
 
     def staging(self, caps):
         """Propose a base within conservative reach of both arms for split scenes."""
@@ -262,6 +308,8 @@ class Contact:
         # vertical extension while the arm is at the edge of its reach.
         if dst == -1:
             clear = z + a.height * 1.6 + 0.012
+        if not self.loaded_reach(arm, b.xy, clear - z, caps):
+            raise ValueError("loaded carry outside wrist reach; choose a nearer support")
         drop = z + b.height + a.height * 0.46 + 0.003
         yaw = -np.pi / 2
         q = []

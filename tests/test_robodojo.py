@@ -525,7 +525,7 @@ def test_slide_t_stops_on_empty_contact(monkeypatch):
     run_rpc_episode(model, sim)
     assert not model.errors
     assert "Reserve a call" in session.requests[0][0]
-    assert session.receipts[0]["c1"]["sequence_result"]["stop"] == "no contact"
+    assert session.receipts[0]["c1"]["sequence_result"]["stop"].startswith("contact uncertain")
 
 
 def test_slide_registration_and_bounds():
@@ -858,3 +858,59 @@ def test_long_reach_keeps_jaw_axis_horizontal_until_lift():
         assert t.pose.rot[2, 1] == pytest.approx(0, abs=1e-9)
         assert t.pose.rot[1, 2] > 0.25
     assert q[4].pose.rot[2, 2] == pytest.approx(-1)
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_loaded_transfer_avoids_marginal_high_support(side):
+    from rung.adapters.robodojo.contact import Contact, Top
+
+    caps = RoboDojoCodec().capabilities
+    arm = "left" if side < 0 else "right"
+    c = Contact("stack")
+    c.home[arm] = None
+    c.tops = [
+        Top(np.array([x * side, y]), 0.035, 0.035)
+        for x, y in [(0.05, -0.02), (0.36, -0.13), (0.39, -0.02)]
+    ]
+    with pytest.raises(ValueError, match="loaded carry"):
+        c.place(arm, 1, 0, caps)
+    assert c.transfer(caps) == dict(arm=arm, source=0, support=1)
+    assert c.plan(c.transfer(caps), caps)[4].meta["phase"] == "carry"
+
+
+@pytest.mark.parametrize("motion", ["follows", "stationary", "occluded"])
+def test_full_closure_needs_wrist_follow(monkeypatch, motion):
+    from rung.adapters.robodojo import planar
+    from rung.contracts.action import ExecutionOutcome
+
+    caps = RoboDojoCodec().capabilities
+    slide = planar.PlanarSlide()
+    slide.part = np.array([0.3, -0.2, 0.0])
+    slide.pad = np.array([0.15, -0.2, 0.0])
+    targets = slide.plan("right", "full", caps)
+    state = types.SimpleNamespace(tcp=targets[0].pose)
+    obs = types.SimpleNamespace(arms={"right": state}, scene=None)
+    sent = []
+
+    def execute(t):
+        sent.append(t)
+        state.tcp = t.pose
+        return types.SimpleNamespace(
+            outcome=ExecutionOutcome.REACHED, gripper_travel_end=float(t.gripper.action == "close")
+        )
+
+    def patch(state, table):
+        if motion == "occluded":
+            return None
+        hand = state.tcp.pos[:2]
+        return hand, hand if motion == "follows" else targets[0].pose.pos[:2]
+
+    monkeypatch.setattr(planar, "wrist_patch", patch)
+    result = slide.execute(targets, execute, lambda: obs, caps)
+    phases = [t.meta["phase"] for t in sent]
+    if motion == "follows":
+        assert result["object_follow"] and phases[-2:] == ["release", "clear"]
+    else:
+        assert phases[-1] == "open_in_place" and "slide" not in phases
+        assert sent[-1].pose is sent[-2].pose
+        assert ("probe" in phases) == (motion != "occluded")
