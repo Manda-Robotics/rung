@@ -30,7 +30,7 @@ def wrist_patch(state, table):
     top = pts[np.abs(pts[:, 2] - table - 0.015) < 0.003, :2]
     if len(top) < 100 or np.sum(np.linalg.norm(top - state.tcp.pos[:2], axis=1) < 0.009) < 40:
         return None
-    return state.tcp.pos[:2].copy(), np.median(top, axis=0)
+    return state.tcp.pos[:2].copy(), np.mean(top, axis=0)
 
 
 def follows(before, after):
@@ -39,7 +39,14 @@ def follows(before, after):
         return False
     hand = after[0] - before[0]
     part = after[1] - before[1]
-    return np.linalg.norm(hand) >= 0.009 and np.linalg.norm(hand - part) < 0.005
+    # Partial occlusion and slight rotation shift the visible centre. Require
+    # a majority of measured travel along the probe and bound lateral slip.
+    distance = np.linalg.norm(hand)
+    return bool(
+        distance >= 0.009
+        and np.dot(hand, part) >= 0.6 * distance**2
+        and np.linalg.norm(hand - part) <= 0.5 * distance
+    )
 
 
 def fit(frame, table, pad=False):
@@ -345,7 +352,10 @@ class PlanarSlide:
                         state = observe().arms[target.arm]
                         after = wrist_patch(state, table)
                         tracking = check.gripper_travel_end is not None and follows(patch, after)
-                        result["object_follow"] = tracking
+                        result["object_follow"] = tracking if after is not None else None
+                        if after is not None:
+                            result["probe_hand_xy_m"] = (after[0] - patch[0]).tolist()
+                            result["probe_surface_xy_m"] = (after[1] - patch[1]).tolist()
                 if not tracking or patch is None:
                     result["stop"] = "contact uncertain; open before withdrawing"
                     if state is not None:

@@ -914,3 +914,15 @@ def test_full_closure_needs_wrist_follow(monkeypatch, motion):
         assert phases[-1] == "open_in_place" and "slide" not in phases
         assert sent[-1].pose is sent[-2].pose
         assert ("probe" in phases) == (motion != "occluded")
+
+
+def test_follow_is_json_safe_and_rejects_lateral_slip():
+    import json
+
+    from rung.adapters.robodojo.planar import follows
+
+    before = np.zeros(2), np.zeros(2)
+    hand = np.array([0.014, 0.0])
+    for xy, expected in [([0.014, 0.005], True), ([0.014, 0.010], False), ([0.004, 0], False)]:
+        result = follows(before, (hand, np.array(xy)))
+        assert json.loads(json.dumps(result)) is expected
