@@ -7,7 +7,7 @@ import numpy as np
 from rung.adapters.robodojo.planar import pose
 from rung.backends.base import ToolSpec
 from rung.contracts.action import ExecutionOutcome, GripperAction, GripperCommand, TCPTarget
-from rung.contracts.frames import depth_image_to_points
+from rung.contracts.frames import Pose, depth_image_to_points, quat_from_axis_angle, quat_mul
 
 
 def surfaces(frame, table):
@@ -273,6 +273,13 @@ class Contact:
         add(a.xy, grasp, "descend")
         add(a.xy, grasp, "grasp", GripperAction.CLOSE)
         add(a.xy, clear, "lift", GripperAction.CLOSE)
+        # At long reach, pitch about the horizontal closing axis to move the
+        # wrist toward the shoulder while preserving fingertip height symmetry.
+        # Straighten during the carry, after clearing the table.
+        reach = a.xy - caps.arm(arm).base.pos[:2]
+        if np.linalg.norm(reach) > 0.45 and reach[1] > 0.30:
+            tilt = quat_from_axis_angle([1, 0, 0], 0.28)
+            q = [replace(t, pose=Pose(t.pose.pos, quat_mul(tilt, t.pose.quat))) for t in q]
         add(b.xy, clear, "carry", GripperAction.CLOSE)
         add(b.xy, drop, "place", GripperAction.CLOSE, speed=0.16)
         add(b.xy, drop, "release", GripperAction.OPEN)
@@ -366,6 +373,7 @@ class Contact:
                     retry = waypoint(
                         target.arm, pos, z, -np.pi / 2, label, GripperAction.OPEN, 0.20
                     )
+                    retry = replace(retry, pose=Pose(retry.pose.pos, target.pose.quat))
                     report = execute_target(retry)
                     travel = report.gripper_travel_end
                     result["phases"].append([label, report.outcome.value, travel])

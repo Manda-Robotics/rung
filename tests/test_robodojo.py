@@ -844,3 +844,17 @@ def test_retry_only_nearby_open_approach(gap, travel, expected):
         act,
     )
     assert seen == (["approach", "retract", "reapproach", "descend"] if expected else ["approach"])
+
+
+def test_long_reach_keeps_jaw_axis_horizontal_until_lift():
+    from rung.adapters.robodojo.contact import Contact, Top
+
+    caps = RoboDojoCodec().capabilities
+    c = Contact("stack")
+    c.home = {"right": None}
+    c.tops = [Top(np.array(xy), 0.04, 0.04) for xy in ((0.09, -0.01), (0.30, -0.18))]
+    q = c.plan(dict(arm="right", source=0, support=1), caps)
+    for t in q[:4]:
+        assert t.pose.rot[2, 1] == pytest.approx(0, abs=1e-9)
+        assert t.pose.rot[1, 2] > 0.25
+    assert q[4].pose.rot[2, 2] == pytest.approx(-1)
