@@ -378,7 +378,24 @@ class PlanarSlide:
                     break
             if phase == "park":
                 result["remeasure_for"] = target.meta["receiver"]
-            if phase == "release" and report.gripper_travel_end > 0.12:
+            if phase == "release" and not 0 <= report.gripper_travel_end <= 0.12:
+                # A reached pose can precede the end of jaw motion. Keep the
+                # measured TCP fixed for one more OPEN before allowing retreat.
+                if observe is not None and 0.12 < report.gripper_travel_end <= 1:
+                    reopen = replace(
+                        target,
+                        pose=observe().arms[target.arm].tcp,
+                        meta={"phase": "reopen"},
+                    )
+                    opened = execute_target(reopen)
+                    travel = opened.gripper_travel_end
+                    result["phases"].append(["reopen", opened.outcome.value, travel])
+                    if (
+                        opened.outcome == ExecutionOutcome.REACHED
+                        and travel is not None
+                        and 0 <= travel <= 0.12
+                    ):
+                        continue
                 result["stop"] = "release incomplete"
                 break
         return result

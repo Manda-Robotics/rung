@@ -926,3 +926,39 @@ def test_follow_is_json_safe_and_rejects_lateral_slip():
     for xy, expected in [([0.014, 0.005], True), ([0.014, 0.010], False), ([0.004, 0], False)]:
         result = follows(before, (hand, np.array(xy)))
         assert json.loads(json.dumps(result)) is expected
+
+
+@pytest.mark.parametrize("travel,blocked", [(0.01, False), (0.18, False), (None, False), (0, True)])
+def test_handoff_requires_verified_open_before_parking(travel, blocked):
+    from rung.adapters.robodojo.planar import PlanarSlide
+    from rung.contracts.action import ExecutionOutcome
+
+    caps = RoboDojoCodec().capabilities
+    slide = PlanarSlide()
+    slide.part = np.array([-0.3, -0.16, 0.0])
+    slide.pad = np.array([0.24, -0.18, 1.4])
+    slide.home["left"] = Pose([-0.3, -0.2, 1.0], [1, 0, 0, 0])
+    targets = slide.plan("left", "full", caps)[-3:]
+    tcp = Pose(targets[0].pose.pos + [0.001, 0, 0], targets[0].pose.quat)
+    obs = types.SimpleNamespace(arms={"left": types.SimpleNamespace(tcp=tcp)})
+    sent = []
+
+    def execute(t):
+        phase = t.meta["phase"]
+        sent.append(phase)
+        outcome = ExecutionOutcome.REACHED
+        if phase == "reopen":
+            assert t.pose is tcp and t.gripper.action == "open"
+            if blocked:
+                outcome = ExecutionOutcome.BLOCKED
+        return types.SimpleNamespace(
+            outcome=outcome, gripper_travel_end=travel if phase == "reopen" else 0.18
+        )
+
+    result = slide.execute(targets, execute, lambda: obs, caps)
+    if not blocked and travel == 0.01:
+        assert sent == ["release", "reopen", "clear", "park"]
+        assert result["remeasure_for"] == "right"
+    else:
+        assert sent == ["release", "reopen"]
+        assert result["stop"] == "release incomplete"
