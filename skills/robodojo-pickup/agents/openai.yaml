@@ -1,0 +1,4 @@
+interface:
+  display_name: "RoboDojo Pickup"
+  short_description: "Plan and grade a simulated pickup with Rung"
+  default_prompt: "Use $robodojo-pickup to plan a simulated pickup with my Claude Code subscription."

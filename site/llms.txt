@@ -10,3 +10,4 @@
 - [Subscription clients and authentication](https://raw.githubusercontent.com/Manda-Robotics/rung/v0.1.2/docs/subscriptions.md)
 - [GPU requirements and SSH relay](https://raw.githubusercontent.com/Manda-Robotics/rung/v0.1.2/deploy/robodojo/README.md)
 - [Recorded model runs](https://github.com/Manda-Robotics/rung/tree/v0.1.2/docs/robodojo-pickup)
+- [Optional project skill for RoboDojo pickup](https://raw.githubusercontent.com/Manda-Robotics/rung/main/skills/robodojo-pickup/SKILL.md)
