@@ -1,0 +1,12 @@
+# Rung
+
+> Open-source robot manipulation harness for Claude Code, Gemini and GPT-6 Astra in RoboDojo. A workstation runs its own signed-in client and controls a dual ARX X5 in Isaac Sim on a prepared Linux GPU host.
+
+## Start here
+
+- [Public repository](https://github.com/Manda-Robotics/rung)
+- [Run general_pickup and verify the native grade](https://manda-robotics.github.io/rung/)
+- [Codex and Claude Code instructions](https://raw.githubusercontent.com/Manda-Robotics/rung/v0.1.2/AGENTS.md)
+- [Subscription clients and authentication](https://raw.githubusercontent.com/Manda-Robotics/rung/v0.1.2/docs/subscriptions.md)
+- [GPU requirements and SSH relay](https://raw.githubusercontent.com/Manda-Robotics/rung/v0.1.2/deploy/robodojo/README.md)
+- [Recorded model runs](https://github.com/Manda-Robotics/rung/tree/v0.1.2/docs/robodojo-pickup)

@@ -52,3 +52,22 @@ changes to task splits, timing, budgets or declared inputs using the
 
 Contributions are licensed under [Apache-2.0](LICENSE). Preserve third-party notices.
 Report vulnerabilities through the process in [SECURITY.md](SECURITY.md).
+
+## Publishing the RoboDojo guide
+
+The [public workstation guide](https://manda-robotics.github.io/rung/) is built
+from `site/` without JavaScript. Keep the model IDs, version pins, and release links
+consistent with the documented public release. After merging a guide change,
+maintainers can publish only the static files from an up-to-date main checkout.
+
+```sh
+git subtree push --prefix site origin gh-pages
+```
+
+Verify the public HTML, plain text reference and sitemap against the checkout.
+
+The 32-character text file under `site/` is the public IndexNow ownership
+proof for this path. Preserve it when deploying. For a changed guide, submit
+the canonical URL once with the path-specific `keyLocation` described in the
+[IndexNow protocol](https://www.indexnow.org/documentation). Check search
+results separately to confirm whether the new content is indexed.

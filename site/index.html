@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run Claude Code, Gemini or GPT-6 Astra on RoboDojo | Rung</title>
+<meta name="description" content="Control a simulated robot in RoboDojo with a Claude Code subscription. Install the open-source Rung harness, plan on a Mac, run general_pickup on a GPU and verify the grade.">
+<link rel="canonical" href="https://manda-robotics.github.io/rung/">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Rung command reference">
+<meta property="og:title" content="Run a RoboDojo pickup with Claude Code, Gemini or Astra">
+<meta property="og:description" content="Use Rung to connect your signed-in model client to a simulated dual-arm robot and get a native grade.">
+<meta property="og:url" content="https://manda-robotics.github.io/rung/">
+<meta property="og:type" content="article">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Run a RoboDojo pickup with Claude Code, Gemini or Astra","author":{"@type":"Organization","name":"Manda Robotics","url":"https://mandarobotics.com/rung"},"about":{"@type":"SoftwareSourceCode","name":"Rung","codeRepository":"https://github.com/Manda-Robotics/rung","programmingLanguage":"Python","license":"https://www.apache.org/licenses/LICENSE-2.0"}}
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fdf8f3;color:#303726;font:17px/1.62 system-ui,sans-serif}
+main,header,footer{max-width:800px;margin:auto;padding:0 24px}header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:15px}
+header{margin-top:32px;margin-bottom:72px}header strong{font:700 36px/1 Georgia;letter-spacing:-.06em}
+a{color:#365737;text-underline-offset:.18em}a:hover{color:#904229}
+h1,h2{font:400 2rem/1.12 Georgia,serif;letter-spacing:-.035em;margin:52px 0 16px}
+h1{font-size:clamp(2.4rem,6vw,4rem);margin-top:12px;line-height:1.04}
+.kicker{font-size:13px;font-weight:650;letter-spacing:.11em;text-transform:uppercase;color:#79503d}
+.lead{font:1.32rem/1.5 Georgia,serif}nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:24px}
+pre{padding:18px;border-radius:10px;background:#283426;color:#faf8ea;overflow:auto;line-height:1.8}
+code{font: .88em/1.65 ui-monospace,monospace;overflow-wrap:anywhere}pre code{font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px 6px;border-bottom:1px solid #d5d9c9}
+aside{padding:4px 20px;border-left:3px solid #88966d;margin:24px 0;background:#f2f1e7}
+footer{margin-top:56px;padding-top:22px;border-top:1px solid #d5d9c9;margin-bottom:64px}
+@media(max-width:500px){table{font-size:13px}th,td{padding:8px 3px}header{margin-bottom:48px}}
+</style>
+</head>
+<body>
+<header><strong>rung</strong><a href="https://github.com/Manda-Robotics/rung">Source on GitHub ↗</a></header>
+<main>
+<div class="kicker">Robot manipulation · Isaac Sim 5.1</div>
+<h1>Run a RoboDojo pickup with Claude Code, Gemini or Astra</h1>
+<p class="lead">Ask a simulated robot to pick up the mint green scissors by 10 cm. Rung sends the camera views to your model, executes bounded actions on two ARX X5 arms and returns RoboDojo’s own grade.</p>
+<p><a href="https://github.com/Manda-Robotics/rung">Rung</a> is an open-source Python harness for robot control. You can start from Codex or Claude Code and choose a different model to drive the robot. This example uses your Claude Code subscription.</p>
+<nav><a href="#install">Install on a Mac</a><a href="#run">Launch on a GPU</a><a href="#verify">Check the grade</a></nav>
+<h2 id="install">1. Plan locally</h2>
+<p>Use Python 3.11–3.14 and <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Clone the release to get its deployment scripts and profiles. Run these commands on your workstation.</p>
+<pre><code>git clone --depth 1 --branch v0.1.2 https://github.com/Manda-Robotics/rung.git
+cd rung
+uv sync --locked
+uv run --locked rung plan --env robodojo --model claude-opus-5 --auth subscription --json</code></pre>
+<p>Planning is offline. If the client is missing, install Claude Code first. Expect <code>requires_host_validation</code> and a command template in <code>pickup.from_checkout</code>. A CPU Mac can plan and relay actions. Physics runs on the Linux GPU host.</p>
+<h2>2. Choose the policy</h2>
+<p>Sign in on the workstation with your own account. For Claude, use <code>claude auth login</code> if needed, then <code>uv run --locked rung doctor --check-claude --json</code>. Check model access and extra usage settings before running.</p>
+<table>
+<thead><tr><th>Local client</th><th>Example model ID</th><th>Native grade</th></tr></thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude-opus-5</code></td><td><a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/docs/robodojo-pickup/claude-opus-5.json">1.0</a></td></tr>
+<tr><td>Antigravity</td><td><code>gemini-helium-low</code></td><td><a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/docs/robodojo-pickup/gemini-helium-low.json">1.0</a></td></tr>
+<tr><td>Codex</td><td><code>gpt-6-astra</code></td><td><a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/docs/robodojo-pickup/gpt-6-astra.json">1.0</a></td></tr>
+</tbody></table>
+<p>Each grade covers <a href="https://github.com/Manda-Robotics/rung/tree/v0.1.2/docs/robodojo-pickup">one recorded episode on layout 0</a>. To try another client, follow the <a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/docs/subscriptions.md">subscription guide</a> and change the model ID in both commands.</p>
+<h2 id="run">3. Launch general_pickup</h2>
+<aside><p><strong>Host requirements.</strong> Prepare a dedicated Linux NVIDIA machine with the same checkout at <code>/workspace/rung</code>. Follow the <a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/deploy/robodojo/README.md#1-install">simulator installation and motion check</a>. Verify the SSH host key and replace <code>dojo</code> below with your SSH alias. Set an independent shutdown limit if renting compute.</p></aside>
+<p>From the workstation checkout, run one episode. Use a new directory each time. This sends camera images to the provider and consumes your subscription quota. Keep the workstation connected. Your client login stays local.</p>
+<pre><code>uv run --locked python deploy/robodojo/pickup.py --host dojo --model claude-opus-5 --out runs/first</code></pre>
+<h2 id="verify">4. Verify success</h2>
+<pre><code>cat runs/first/_result.json</code></pre>
+<p>Look for <code>details["0"].success</code> equal to <code>true</code>. Exit 0 means native success, 1 means graded failure and 2 means setup or evidence failed. A model saying it finished cannot certify success.</p>
+<p>Keep the local requests and replies private. Back up the remote recording using the path in <code>run.json</code> and the native result location in <code>status.json</code>. Shut down rented compute separately.</p>
+<h2>More robot environments</h2>
+<p>Try <a href="https://github.com/Manda-Robotics/rung/tree/v0.1.2/deploy/robolab">RoboLab with DROID</a> or the <a href="https://github.com/Manda-Robotics/rung/blob/v0.1.2/docs/g1.md">Unitree G1 Python adapter for CleaningBench</a>. The G1 developer preview needs a separate runtime and policy.</p>
+</main>
+<footer><a href="https://mandarobotics.com/rung">Manda Robotics</a><a href="llms.txt">Plain text for agents</a><a href="https://github.com/Manda-Robotics/rung/releases/tag/v0.1.2">v0.1.2 · Apache-2.0</a></footer>
+</body>
+</html>
