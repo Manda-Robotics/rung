@@ -65,3 +65,9 @@ git subtree push --prefix site origin gh-pages
 ```
 
 Verify the public HTML, plain text reference and sitemap against the checkout.
+
+The 32-character text file under `site/` is the public IndexNow ownership
+proof for this path. Preserve it when deploying. For a changed guide, submit
+the canonical URL once with the path-specific `keyLocation` described in the
+[IndexNow protocol](https://www.indexnow.org/documentation). Check search
+results separately to confirm whether the new content is indexed.
