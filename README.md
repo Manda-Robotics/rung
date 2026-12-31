@@ -59,6 +59,28 @@ RoboDojo grades `general_pickup`. Check `details["0"].success` in the native res
 Use a new folder for each attempt. For Gemini or Astra, use `gemini-helium-low` or
 `gpt-6-astra` in both commands. [Compare the three recorded episodes](docs/robodojo-pickup/README.md).
 
+## Give a project a RoboDojo pickup skill
+
+For repeated use, add the [pickup skill](skills/robodojo-pickup/SKILL.md) to a project.
+A new Codex or Claude Code session can then recognize a request like
+“Get Claude to pick up an object in RoboDojo using my Claude Code subscription.”
+This is optional. The skill contains instructions only and pins its example to v0.1.2.
+
+From the project root, choose the directory for your client and review the file
+before starting a new session. Run once per client. The final command creates
+a new directory and stops if it already exists.
+
+```sh
+parent=.agents/skills  # Codex
+# For Claude Code, use parent=.claude/skills instead
+mkdir -p "$parent"
+mkdir "$parent/robodojo-pickup" && curl -fsSL https://raw.githubusercontent.com/Manda-Robotics/rung/main/skills/robodojo-pickup/SKILL.md -o "$parent/robodojo-pickup/SKILL.md"
+```
+
+Project skills must be enabled. Claude Code safe mode skips them.
+Remove the added skill directory to uninstall. Planning works on a CPU.
+Executing the task needs the prepared GPU host described above.
+
 ## Start from a coding agent
 
 [Plan a run from Codex or Claude Code](docs/agents.md). After installation, check
