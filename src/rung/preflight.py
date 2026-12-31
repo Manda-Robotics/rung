@@ -15,6 +15,13 @@ from rung.backends.prices import PRICES
 from rung.backends.subscription_rpc import CLIENTS
 from rung.direct_profile import DIRECT_PROVIDERS, FAKE_MODEL, direct_auth, validate_direct_route
 
+PICKUP_PROFILES = {
+    "claude-opus-5": "claude",
+    "gemini-helium-low": "gemini-subscription",
+    "gpt-6-astra": "astra-subscription",
+}
+
+
 KEYS = {
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -129,6 +136,29 @@ def plan(args):
         result["next"] = (
             "Check the deployment guide, host, model profile and calibration before launching."
         )
+        if args.env == "robodojo" and auth == "subscription" and args.model in PICKUP_PROFILES:
+            result["pickup"] = {
+                "task": "general_pickup",
+                "profile": f"configs/{PICKUP_PROFILES[args.model]}-robodojo.json",
+                "from_checkout": [
+                    "uv",
+                    "run",
+                    "--locked",
+                    "python",
+                    "deploy/robodojo/pickup.py",
+                    "--model",
+                    args.model,
+                    "--host",
+                    "<ssh-alias>",
+                    "--out",
+                    "<new-directory>",
+                ],
+                "grade": "_result.json",
+            }
+            result["next"] = (
+                "Use a prepared Linux NVIDIA host with the same checkout at /workspace/rung. "
+                "Verify SSH, local subscription access and quota before running pickup."
+            )
         if args.env == "robolab":
             result["next"] += " Supply a matching --direct-prices file."
     return result
