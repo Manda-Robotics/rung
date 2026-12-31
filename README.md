@@ -16,6 +16,8 @@ Rung connects Gemini, Claude and GPT policies to a robot control loop with bound
 actions, measured execution feedback and auditable traces. Start with a CPU tabletop
 mock, then use the same policy interfaces with RoboLab's DROID Franka setup or RoboDojo's
 two-arm ARX X5 rig in Isaac Sim.
+[Unitree G1 developer preview](docs/g1.md) · Python policies for CleaningBench simulation.
+
 
 [Documentation](docs/README.md) · [Quickstart](docs/quickstart.md) ·
 [Examples](examples/README.md) · [RoboLab guide](deploy/robolab/README.md) ·
