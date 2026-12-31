@@ -108,8 +108,14 @@ def plan(args):
                 "unsupported_auth",
                 "The separate RoboLab launcher does not use this subscription adapter.",
             )
-        if not shutil.which(CLIENTS[provider]):
-            return block("missing_client", f"Install {CLIENTS[provider]} and sign in first.")
+        client = CLIENTS[provider]
+        if not shutil.which(client):
+            return block(
+                "missing_client",
+                f"{client} is not on PATH. Run command -v {client} in your usual shell. "
+                "If installed, keep its directory on PATH and retry this offline plan. "
+                "Otherwise install the client. Planning does not require login.",
+            )
         result["requires_login_check"] = True
         result["model_in_catalog"] = args.model in PRICES
         result["cost_basis"] = "cli_estimate" if provider == "anthropic" else "subscription_tokens"
