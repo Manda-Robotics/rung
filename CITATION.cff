@@ -4,7 +4,7 @@ title: "Rung: a harness for running frontier models as robot manipulation polici
 type: software
 authors:
   - name: "Manda Robotics"
-version: "0.1.1"
+version: "0.1.2"
 date-released: "2026-12-31"
 license: Apache-2.0
 repository-code: "https://github.com/Manda-Robotics/rung"

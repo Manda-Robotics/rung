@@ -41,7 +41,10 @@ the exact model ID and choose `--auth subscription` or `--auth api`. The Claude
 subscription route can request a newer Claude ID outside the price catalog.
 The local CLI must report that exact model and a usage estimate. Stop on
 mismatch or login failure. The DROID launcher does not accept Claude Direct.
-YAM and physical G1 execution are unavailable in this distribution.
+For a simulated Unitree G1 use the [CleaningBench Python adapter](g1.md)
+and start with `python examples/g1.py` from the checkout. This requires a
+user-supplied policy for simulator tasks. The Direct CLI lists only its own
+routes. YAM and physical G1 execution are unavailable in this distribution.
 
 ## Reading the result
 

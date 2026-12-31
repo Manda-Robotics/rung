@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2 (2026-12-31)
+
+### Added
+
+- [Unitree G1 developer preview](docs/g1.md) for Python policies in CleaningBench,
+  with a CPU example and a feedback-based reach helper. Simulator execution requires
+  separate access to the CleaningBench runtime and apartment assets.
+- [One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup)
+  on a prepared SSH host for Claude, Gemini and Astra. The launcher saves the
+  native grade and distinguishes task failure from setup or evidence errors.
+- Subscription plans for supported pickup profiles now include a command template
+  for coding agents. Each operator uses their own signed-in client.
+
 ## 0.1.1 (2026-12-31)
 
 ### Added
