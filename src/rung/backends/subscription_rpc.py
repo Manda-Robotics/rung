@@ -12,11 +12,12 @@ import tempfile
 import time
 from contextlib import contextmanager
 
+from rung import __version__
 from rung.backends.base import BackendError
 from rung.backends.claude_code import action_content, parse_action
 
 CLIENTS = {"anthropic": "claude", "gemini": "agy", "openai": "codex"}
-INFO = {"name": "rung", "version": "0.1.1"}
+INFO = {"name": "rung", "version": __version__}
 
 
 class Rpc:
