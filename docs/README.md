@@ -31,3 +31,5 @@ cameras and its own task scorer. A new hardware adapter implements the same
 
 The public package includes the remote API client and wire codec under `rung.api`.
 Direct, L0 and L2 policies can run locally using provider API keys.
+
+See also [Unitree G1 for CleaningBench](g1.md) for the experimental Python adapter.
