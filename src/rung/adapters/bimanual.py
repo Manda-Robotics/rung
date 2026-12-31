@@ -28,6 +28,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from rung.adapters.feedback import axis_error
 from rung.contracts.action import ExecutionOutcome, ExecutionReport, GripperAction, TCPTarget
 from rung.contracts.capabilities import EmbodimentCapabilities
 from rung.contracts.frames import Pose, quat_angle_between, quat_from_axis_angle, quat_mul
@@ -317,23 +318,22 @@ def _report(p: _Pending, end: Observation) -> ExecutionReport:
         diff = np.abs(np.asarray(final.tcp.pos) - np.asarray(g.target.pose.pos))
         axis = int(np.argmax(diff))
         rot = quat_angle_between(final.tcp.quat, g.target.pose.quat)
+        error = axis_error(start.tcp.pos, g.target.pose.pos, final.tcp.pos, axis)
         status = g.status or {"arrived": False, "settled": False, "stalled": False}
         if status["arrived"] and status["settled"]:
             outcome, reason = ExecutionOutcome.REACHED, None
         elif status["stalled"]:
             outcome = ExecutionOutcome.BLOCKED
             reason = (
-                f"the {g.arm} arm stopped {diff[axis] * 100:.1f} cm short on "
-                f"{'xyz'[axis]} and made no progress for {STALL_S:.1f} s: something "
-                "is in the way or the pose is out of this arm's reach; change the target"
+                f"the {g.arm} arm stopped {error} and made no progress for {STALL_S:.1f} s. "
+                "Check for an obstruction or a reach limit before changing the target."
             )
         else:
             outcome = ExecutionOutcome.EXPIRED
             if not status["arrived"]:
                 reason = (
-                    f"the {g.arm} arm ran out of time {diff[axis] * 100:.1f} cm short on "
-                    f"{'xyz'[axis]} and {rot:.2f} rad from the requested orientation; "
-                    "still converging, not blocked: ask again to continue"
+                    f"the {g.arm} arm ran out of time {error} and {rot:.2f} rad "
+                    "from the requested orientation. Check the current pose before continuing"
                 )
             else:
                 reason = f"the {g.arm} gripper had not settled or the hold had not elapsed"

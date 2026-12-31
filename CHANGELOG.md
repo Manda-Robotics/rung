@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-31)
 
 ### Added
+
+- [Agent preflight](docs/agents.md) with machine-readable model, robot, doctor and plan commands.
+- Claude Direct via the Anthropic API, including image input and tool calls.
 
 - [Subscription clients](docs/subscriptions.md) for Claude Code, Antigravity and Codex
   with explicit model selection and a workstation relay for remote simulation.
@@ -21,6 +24,13 @@
 - `rung.adapters.robodojo.fake.FakeRoboDojo`: a CPU stand-in with RoboDojo's real
   observation and action dicts, and `examples/robodojo_mock.py`.
 - The fake model has a two-arm script for bimanual profiles.
+
+### Fixed
+
+- RoboLab and bimanual feedback now distinguish overshoots from undershoots
+  and report the signed correction along the largest error axis.
+- RoboDojo manipulation sequences treat invalid jaw measurements as missing
+  and require a verified release before withdrawal.
 
 ## 0.1.0 (2026-11-10)
 

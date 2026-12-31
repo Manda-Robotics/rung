@@ -13,6 +13,15 @@ from rung.contracts.action import ExecutionOutcome, GripperAction, GripperComman
 from rung.contracts.frames import Pose, rot_to_quat
 
 
+def record_phase(result, phase, report):
+    """Treat invalid normalized jaw measurements as missing in decisions and receipts."""
+    travel = report.gripper_travel_end
+    if travel is not None and not 0 <= travel <= 1:
+        travel = None
+    result["phases"].append([phase, report.outcome.value, travel])
+    return travel
+
+
 def wrist_patch(state, table):
     """Visible T top near the jaws, in table coordinates."""
     frame = state.wrist
@@ -317,21 +326,22 @@ class PlanarSlide:
                             meta={"phase": "correct"},
                         )
                     )
-                    result["phases"].append(
-                        ["correct", report.outcome.value, report.gripper_travel_end]
-                    )
+                    correction_travel = record_phase(result, "correct", report)
+                    if correction_travel is None:
+                        result["stop"] = "missing jaw feedback"
+                        break
                     if report.outcome != ExecutionOutcome.REACHED:
                         break
             if offset is not None:
                 target = replace(target, pose=Pose(target.pose.pos + offset, target.pose.quat))
             report = execute_target(target)
-            result["phases"].append([phase, report.outcome.value, report.gripper_travel_end])
+            travel = record_phase(result, phase, report)
             if report.outcome != ExecutionOutcome.REACHED:
                 break
-            if report.gripper_travel_end is None:
+            if travel is None:
                 result["stop"] = "missing jaw feedback"
                 break
-            if phase in ("contact", "slide") and (tracking or report.gripper_travel_end > 0.97):
+            if phase in ("contact", "slide") and (tracking or travel > 0.97):
                 # Full travel can occur with the stem still between the jaws.
                 # Never lift to test a planar grasp. Probe along the intended path.
                 table = caps.arm(target.arm).workspace.table_z
@@ -349,15 +359,13 @@ class PlanarSlide:
                             meta={"phase": "probe"},
                         )
                         check = execute_target(probe)
-                        result["phases"].append(
-                            ["probe", check.outcome.value, check.gripper_travel_end]
-                        )
+                        probe_travel = record_phase(result, "probe", check)
                         if check.outcome != ExecutionOutcome.REACHED:
                             result["stop"] = "probe blocked; open before withdrawing"
                             break
                         state = observe().arms[target.arm]
                         after = wrist_patch(state, table)
-                        tracking = check.gripper_travel_end is not None and follows(patch, after)
+                        tracking = probe_travel is not None and follows(patch, after)
                         result["object_follow"] = tracking if after is not None else None
                         if after is not None:
                             result["probe_hand_xy_m"] = (after[0] - patch[0]).tolist()
@@ -372,30 +380,27 @@ class PlanarSlide:
                             meta={"phase": "open_in_place"},
                         )
                         opened = execute_target(release)
-                        result["phases"].append(
-                            ["open_in_place", opened.outcome.value, opened.gripper_travel_end]
-                        )
+                        open_travel = record_phase(result, "open_in_place", opened)
                         if (
                             opened.outcome == ExecutionOutcome.REACHED
-                            and opened.gripper_travel_end is not None
-                            and opened.gripper_travel_end <= 0.12
+                            and open_travel is not None
+                            and open_travel <= 0.12
                         ):
                             result["stop"] = "contact uncertain; opened in place"
                     break
             if phase == "park":
                 result["remeasure_for"] = target.meta["receiver"]
-            if phase == "release" and not 0 <= report.gripper_travel_end <= 0.12:
+            if phase == "release" and not 0 <= travel <= 0.12:
                 # A reached pose can precede the end of jaw motion. Keep the
                 # measured TCP fixed for one more OPEN before allowing retreat.
-                if observe is not None and 0.12 < report.gripper_travel_end <= 1:
+                if observe is not None and 0.12 < travel <= 1:
                     reopen = replace(
                         target,
                         pose=observe().arms[target.arm].tcp,
                         meta={"phase": "reopen"},
                     )
                     opened = execute_target(reopen)
-                    travel = opened.gripper_travel_end
-                    result["phases"].append(["reopen", opened.outcome.value, travel])
+                    travel = record_phase(result, "reopen", opened)
                     if (
                         opened.outcome == ExecutionOutcome.REACHED
                         and travel is not None

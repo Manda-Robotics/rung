@@ -976,3 +976,27 @@ def test_long_slide_reserves_time_without_speeding_up_trims():
         strokes = [t for t in q if t.meta["phase"] == "slide"]
         assert strokes and all(t.max_lin_speed_mps == speed for t in strokes)
         assert all(t.max_ang_speed_rps == 1.35 for t in strokes)
+
+
+@pytest.mark.parametrize("travel", [float("nan"), float("inf"), -0.01, 1.01])
+@pytest.mark.parametrize("tool", ["stack", "slide"])
+def test_invalid_jaw_feedback_prevents_withdrawal(tool, travel):
+    from rung.adapters.robodojo.contact import Contact
+    from rung.adapters.robodojo.planar import PlanarSlide
+    from rung.contracts.action import ExecutionOutcome
+
+    sent = []
+    targets = [types.SimpleNamespace(meta={"phase": p}) for p in ("release", "withdraw")]
+
+    def dispatch(target):
+        sent.append(target.meta["phase"])
+        return types.SimpleNamespace(outcome=ExecutionOutcome.REACHED, gripper_travel_end=travel)
+
+    if tool == "stack":
+        result = Contact("stack").execute(targets, dispatch)
+    else:
+        result = PlanarSlide().execute(targets, dispatch, None, None)
+    assert sent == ["release"]
+    assert result["phases"] == [["release", "reached", None]]
+    assert result["stop"] in ("missing jaw feedback", "unconfirmed release")
+    json.dumps(result, allow_nan=False)

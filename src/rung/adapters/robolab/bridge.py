@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 
+from rung.adapters.feedback import axis_error
 from rung.adapters.robolab.translate import (
     SCENE_CAMERA,
     action_chunk,
@@ -342,18 +343,16 @@ def _report(
         executed_rot_rad=quat_angle_between(start.tcp.quat, end.tcp.quat),
         reason=None
         if reached
-        else _stall_reason(diff, axis, rot)
+        else _stall_reason(target, start, end, diff, axis, rot)
         if stalled
         else _expiry_reason(target, start, end, diff, axis, rot, bool(settled)),
         gripper_travel_end=end.gripper.travel,
     )
 
 
-def _stall_reason(diff, axis: int, rot: float) -> str:
-    short = float(diff[axis]) * 100
-    where = "xyz"[axis]
+def _stall_reason(target, start, end, diff, axis: int, rot: float) -> str:
     what = (
-        f"{short:.1f} cm short on {where}"
+        axis_error(start.tcp.pos, target.pose.pos, end.tcp.pos, axis)
         if float(diff[axis]) > ARRIVED_M
         else f"{rot:.2f} rad from the requested orientation"
     )
@@ -382,7 +381,7 @@ def _expiry_reason(
     travelled = float(np.linalg.norm(np.asarray(end.tcp.pos) - np.asarray(start.tcp.pos)))
     gap_at_start = float(np.linalg.norm(np.asarray(start.tcp.pos) - np.asarray(target.pose.pos)))
     short = float(diff[axis]) * 100
-    where = "xyz"[axis]
+    error = axis_error(start.tcp.pos, target.pose.pos, end.tcp.pos, axis)
 
     # Arrival needs position, orientation and a settled gripper. When the position is
     # within tolerance, name whichever of the other two is missing; a position-only
@@ -404,15 +403,19 @@ def _expiry_reason(
             )
     if travelled < 0.002:
         return (
-            f"the arm did not move, and is still {short:.1f} cm short on {where}; the "
+            f"the arm did not move, and is still {error}; the "
             "target is out of reach or the arm is against a limit"
         )
-    closed = 1.0 - (float(diff[axis]) / gap_at_start) if gap_at_start > 1e-9 else 0.0
-    return (
-        f"ran out of time {short:.1f} cm short on {where} after travelling "
-        f"{travelled * 100:.1f} cm and closing {closed * 100:.0f} percent of the gap. "
-        "Still converging, not blocked: ask again to continue from here"
-    )
+    gap = float(np.linalg.norm(diff))
+    message = f"ran out of time {error} after travelling {travelled * 100:.1f} cm. "
+    if (
+        gap >= gap_at_start
+        or (target.pose.pos[axis] - start.tcp.pos[axis])
+        * (target.pose.pos[axis] - end.tcp.pos[axis])
+        <= 0
+    ):
+        return message + "Check the current pose before choosing the next target."
+    return message + "The arm moved closer and may still be converging."
 
 
 class RungInferenceClient:

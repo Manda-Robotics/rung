@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from rung.adapters.robodojo.planar import pose
+from rung.adapters.robodojo.planar import pose, record_phase
 from rung.backends.base import ToolSpec
 from rung.contracts.action import ExecutionOutcome, GripperAction, GripperCommand, TCPTarget
 from rung.contracts.frames import Pose, depth_image_to_points, quat_from_axis_angle, quat_mul
@@ -399,14 +399,13 @@ class Contact:
         for target in targets:
             report = execute_target(target)
             phase = target.meta["phase"]
-            travel = report.gripper_travel_end
-            result["phases"].append([phase, report.outcome.value, travel])
+            travel = record_phase(result, phase, report)
             if (
                 phase == "approach"
                 and self.mode == "stack"
                 and report.outcome == ExecutionOutcome.BLOCKED
-                and report.gripper_travel_end is not None
-                and report.gripper_travel_end < 0.12
+                and travel is not None
+                and travel < 0.12
                 and report.residual_m <= 0.055
                 and target.arm in self.bases
             ):
@@ -423,8 +422,7 @@ class Contact:
                     )
                     retry = replace(retry, pose=Pose(retry.pose.pos, target.pose.quat))
                     report = execute_target(retry)
-                    travel = report.gripper_travel_end
-                    result["phases"].append([label, report.outcome.value, travel])
+                    travel = record_phase(result, label, report)
                     if (
                         report.outcome != ExecutionOutcome.REACHED
                         or travel is None
