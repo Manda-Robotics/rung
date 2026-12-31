@@ -4,7 +4,11 @@
 
 # Rung
 
-**Run frontier models as robot manipulation policies.**
+**Control a robot in RoboDojo with a Claude Code subscription, Gemini or GPT-6 Astra.**
+
+Rung is an open-source robotics harness. Start from a CPU workstation, run a
+[graded pickup in Isaac Sim](https://manda-robotics.github.io/rung/) on a prepared
+Linux GPU host, and inspect every model action and the native task result.
 
 [![Checks](https://github.com/Manda-Robotics/rung/actions/workflows/check.yml/badge.svg)](https://github.com/Manda-Robotics/rung/actions/workflows/check.yml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
@@ -12,12 +16,10 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub-green)](docs/README.md)
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://docs.astral.sh/ruff/)
 
-Rung connects Gemini, Claude and GPT policies to a robot control loop with bounded
-actions, measured execution feedback and auditable traces. Start with a CPU tabletop
-mock, then use the same policy interfaces with RoboLab's DROID Franka setup or RoboDojo's
-two-arm ARX X5 rig in Isaac Sim.
-[Unitree G1 developer preview](docs/g1.md) · Python policies for CleaningBench simulation.
+Run offline on the CPU tabletop mock or use bounded actions and camera feedback
+with RoboLab’s DROID Franka and RoboDojo’s dual ARX X5 arms.
 
+[Unitree G1 developer preview](docs/g1.md) · Python policies for CleaningBench simulation.
 
 [Documentation](docs/README.md) · [Quickstart](docs/quickstart.md) ·
 [Examples](examples/README.md) · [RoboLab guide](deploy/robolab/README.md) ·
@@ -30,11 +32,32 @@ Gemini 4 Argon on RoboLab; native task grade: success. The video shows simulatio
 with physics paused during inference. [Download the complete worked recording](https://github.com/Manda-Robotics/rung/releases/download/v0.1.0/example-robolab-episode.zip)
 to inspect the actions, state, model calls and execution receipts.
 
-## Run a RoboDojo task with Claude Code, Gemini or Astra
+## How to run a RoboDojo pickup with Claude Code
 
-[One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup) runs `general_pickup` on a prepared GPU
-and saves the native grade locally. Use your own signed-in client on the workstation.
-[See graded examples](docs/robodojo-pickup/README.md) for all three models.
+Codex and Claude Code can both launch the task. The robot policy uses the model
+you select. Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
+then plan locally with Python 3.11–3.14 and the Claude Code CLI on your PATH.
+
+```sh
+git clone --depth 1 --branch v0.1.2 https://github.com/Manda-Robotics/rung.git
+cd rung
+uv sync --locked
+uv run --locked rung plan --env robodojo --model claude-opus-5 --auth subscription --json
+```
+
+Planning runs offline. For a live task, [check your own subscription](docs/subscriptions.md)
+and [prepare the simulator](deploy/robodojo/README.md#1-install) at the same revision.
+Replace `dojo` with your verified SSH alias. This command consumes model quota.
+The signed-in client stays on your workstation.
+
+```sh
+uv run --locked python deploy/robodojo/pickup.py --host dojo --model claude-opus-5 --out runs/first
+cat runs/first/_result.json
+```
+
+RoboDojo grades `general_pickup`. Check `details["0"].success` in the native result.
+Use a new folder for each attempt. For Gemini or Astra, use `gemini-helium-low` or
+`gpt-6-astra` in both commands. [Compare the three recorded episodes](docs/robodojo-pickup/README.md).
 
 ## Start from a coding agent
 

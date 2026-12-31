@@ -5,6 +5,7 @@ The guides below render directly on GitHub and are included in source distributi
 
 | Guide | What you will find |
 |---|---|
+| [RoboDojo pickup with Claude Code, Gemini or Astra](https://manda-robotics.github.io/rung/) | Plan on a CPU, use a remote GPU and check the native grade |
 | [Quickstart](quickstart.md) | Offline runs, paid model setup, budgets and output files |
 | [Examples](../examples/README.md) | Offline examples, a remote API client, and recording inspection/export |
 | [Interfaces](interfaces.md) | Direct control, L0 pose targets and L2 semantic primitives |
