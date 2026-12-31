@@ -128,3 +128,30 @@ def test_subscription_pickup_from_checkout(monkeypatch, capsys):
         assert r["status"] == "requires_host_validation" and not r["live_verified"]
         assert model in r["pickup"]["from_checkout"]
         assert load_profile(Path(__file__).parents[1] / r["pickup"]["profile"]).model == model
+
+
+@pytest.mark.parametrize(
+    "model,client",
+    [("claude-opus-5", "claude"), ("gemini-helium-low", "agy"), ("gpt-6-astra", "codex")],
+)
+def test_subscription_plan_recovers_after_path_restore(
+    tmp_path, monkeypatch, capsys, model, client
+):
+    command = f"plan --env robodojo --model {model} --auth subscription"
+    monkeypatch.setenv("PATH", str(tmp_path))
+    blocked = report(capsys, command, 2)
+    assert blocked["code"] == "missing_client"
+    assert f"command -v {client}" in blocked["next"]
+    assert "PATH" in blocked["next"]
+    assert "pickup" not in blocked
+
+    marker = tmp_path / "invoked"
+    executable = tmp_path / "bin" / client
+    executable.parent.mkdir()
+    executable.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n")
+    executable.chmod(0o700)
+    monkeypatch.setenv("PATH", str(executable.parent))
+    planned = report(capsys, command)
+    assert planned["status"] == "requires_host_validation" and not planned["live_verified"]
+    assert planned["pickup"]["task"] == "general_pickup"
+    assert not marker.exists()

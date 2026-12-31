@@ -5,7 +5,9 @@ environment and billing mode. Keep the coding agent and acting model distinct.
 
 For a subscription policy on a prepared RoboDojo host, follow
 [One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup). Run the plan first.
-Use the caller's own client login. Never copy credentials to a remote simulator.
+Offline subscription planning checks for the executable without running it.
+Preserve the client directory on `PATH` even with a temporary home directory.
+Use the caller's own client login for inference. Never copy credentials to a remote simulator.
 
 1. From a clone, run `uv sync --locked` and use `.venv/bin/rung`. For development
    use `uv sync --locked --all-extras` and `make check`.
