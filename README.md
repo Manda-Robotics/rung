@@ -28,6 +28,12 @@ Gemini 4 Argon on RoboLab; native task grade: success. The video shows simulatio
 with physics paused during inference. [Download the complete worked recording](https://github.com/Manda-Robotics/rung/releases/download/v0.1.0/example-robolab-episode.zip)
 to inspect the actions, state, model calls and execution receipts.
 
+## Run a RoboDojo task with Claude Code, Gemini or Astra
+
+[One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup) runs `general_pickup` on a prepared GPU
+and saves the native grade locally. Use your own signed-in client on the workstation.
+[See graded examples](docs/robodojo-pickup/README.md) for all three models.
+
 ## Start from a coding agent
 
 [Plan a run from Codex or Claude Code](docs/agents.md). After installation, check

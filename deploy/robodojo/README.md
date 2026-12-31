@@ -14,7 +14,7 @@ adds one env_cfg that switches on depth and camera calibration.
 | GPU | One NVIDIA RTX-class or data-center GPU with RT cores and 24 GB or more (validated on an RTX 4090; an L40 also ran it) |
 | Driver | **Below 595** (570 works). Isaac Sim 5.1 segfaults at renderer start (`librtx.scenedb`) on driver 595.x, including on L40S |
 | Disk | About 300 GB: the RoboDojo assets are about 66 GB, plus Isaac Sim, the conda env and build caches |
-| Model | Gemini 4 Argon through the paid Gemini API (`GEMINI_API_KEY`), or the fake model with no key |
+| Model | Local Claude Code, Antigravity or Codex subscription, a configured API profile, or the offline fake model |
 
 This differs from the [RoboLab guide](../robolab/README.md) in three ways: Isaac Sim 5.1
 instead of 6.0.1, a driver below 595 instead of 595 or newer, and no Docker image. RoboDojo's
@@ -64,6 +64,44 @@ not stepped (`time_mode=paused`): RoboDojo's `step_lim` counts actions, not seco
 | Table | Measured from head-camera depth near the declared 0.765 m at episode start; the declared value is kept if the measurement is ambiguous |
 | IK failure | A pose cuRobo cannot solve holds that arm. Rung reports it as `blocked` for that arm |
 | Grade | RoboDojo's `run_reward` (`> 0.999` ends the episode as a success) in `eval_result/.../_result.json`. The policy server is never told; a model calling `done` is not a grade |
+
+## One-command RoboDojo pickup
+
+Run a Claude, Gemini or Astra policy on the dual ARX X5 in Isaac Sim. The agent
+launching the task can be Codex or Claude Code. The model making robot decisions
+uses **your own local subscription**. No shared login is included. This consumes
+quota and sends images and motion history to the selected provider.
+
+**Before launching** use an authorized, dedicated Linux GPU host. Follow the
+[installation and motion check](README.md#1-install) on the host with the same
+revision at `/workspace/rung`. Verify its SSH host key and configure an alias
+such as `dojo-host`. The launcher assumes a prepared host. It does not rent,
+provision or shut down a GPU. Arrange independent shutdown for rented hosts.
+
+On the workstation, from a current source checkout, use Python 3.11–3.14 and
+[check your signed-in client](../../docs/subscriptions.md#1-check-the-client-on-the-policy-machine).
+The plan command runs offline. The pickup command starts one real simulator episode.
+
+```sh
+uv sync --locked
+uv run --locked rung plan --env robodojo --model claude-opus-5 --auth subscription --json
+uv run --locked python deploy/robodojo/pickup.py --host dojo-host --model claude-opus-5 --out runs/first
+```
+
+For Gemini use `gemini-helium-low`. For Astra use `gpt-6-astra`. Replace the
+model in both commands. Use a new output directory each time. A separate SSH
+config can be supplied with `--ssh-config PATH`. Keep the workstation connected.
+Only run one evaluator per host. The remote evaluator is bounded to 20 minutes
+and 12 decisions. The policy login stays on your workstation.
+
+Read the last JSON object on stdout and inspect `runs/first/_result.json`.
+Exit 0 means native success, 1 means a graded failure, and 2 means setup,
+transport or evidence failed. A `done` action never certifies success. Keep
+the directory private. It contains images, requests and replies. The full
+recording remains on the host in the directory named in `run.json`. Back it up
+before releasing the host. On interruption, inspect the remote process and
+`eval.log` before starting another run. A dropped connection can leave the
+evaluator running until its timeout.
 
 ## 1. Install
 

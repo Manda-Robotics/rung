@@ -5,6 +5,11 @@ Codex client. The coding agent that launches Rung can be different from the
 model choosing robot actions. Select the policy with an exact model ID and
 `--auth subscription`. Keep that flag on both planning and execution.
 
+Every user signs in with their own account. The public package includes no login.
+The local client handles authentication and consumes that user's quota. The SSH
+relay sends robot observations to the workstation and returns actions and usage
+information to the simulator. Keep both machines and their run directories private.
+
 ## 1. Check the client on the policy machine
 
 | Policy | User sign-in | Check | Example ID |
@@ -47,7 +52,7 @@ After the [RoboDojo motion check](../deploy/robodojo/README.md), choose
 [Claude](../configs/claude-robodojo.json), [Gemini](../configs/gemini-subscription-robodojo.json)
 or [Astra](../configs/astra-subscription-robodojo.json). Each completed a
 [graded simulator episode](robodojo-pickup/README.md). For a remote GPU,
-use the [SSH relay](../deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
+use [one-command pickup](../deploy/robodojo/README.md#one-command-robodojo-pickup) or the [SSH relay](../deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
 to keep logins on your workstation. For a local GPU, install the signed-in
 client on the policy server's PATH and run the following commands.
 

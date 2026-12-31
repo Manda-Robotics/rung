@@ -3,6 +3,10 @@
 Rung runs frontier models as robot policies. Start with the requested robot, model,
 environment and billing mode. Keep the coding agent and acting model distinct.
 
+For a subscription policy on a prepared RoboDojo host, follow
+[One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup). Run the plan first.
+Use the caller's own client login. Never copy credentials to a remote simulator.
+
 1. From a clone, run `uv sync --locked` and use `.venv/bin/rung`. For development
    use `uv sync --locked --all-extras` and `make check`.
 2. Run `rung robots --json`, `rung models --json` and `rung doctor --json`.

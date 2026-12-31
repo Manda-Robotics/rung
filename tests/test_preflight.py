@@ -6,7 +6,7 @@ import pytest
 from rung.adapters.robodojo.policies import direct_policy
 from rung.backends.openai_session import OpenAISession
 from rung.cli import main
-from rung.direct_profile import DirectProfile, build_direct_policy
+from rung.direct_profile import DirectProfile, build_direct_policy, load_profile
 
 
 @pytest.fixture(autouse=True)
@@ -117,3 +117,14 @@ def test_inspect_grade(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["code"] == "invalid_recording"
     (tmp_path / "results.json").write_text("[]")
     assert main(args) == 2
+
+
+def test_subscription_pickup_from_checkout(monkeypatch, capsys):
+    monkeypatch.setattr("rung.preflight.shutil.which", lambda _: "/mock/client")
+    from rung.preflight import PICKUP_PROFILES
+
+    for model in PICKUP_PROFILES:
+        r = report(capsys, f"plan --env robodojo --model {model} --auth subscription")
+        assert r["status"] == "requires_host_validation" and not r["live_verified"]
+        assert model in r["pickup"]["from_checkout"]
+        assert load_profile(Path(__file__).parents[1] / r["pickup"]["profile"]).model == model
