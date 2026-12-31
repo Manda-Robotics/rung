@@ -1131,7 +1131,7 @@ class Executor:
             or (
                 None
                 if report.outcome is ExecutionOutcome.REACHED
-                else f"{report.residual_m * 100:.1f} cm short on {report.residual_axis}"
+                else f"{report.residual_m * 100:.1f} cm from target on {report.residual_axis}"
             ),
             detail={"outcome": report.outcome.value, "residual_m": report.residual_m},
         )

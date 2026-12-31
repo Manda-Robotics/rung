@@ -5,8 +5,8 @@
 the environment so RoboDojo's stock launch scripts stay unchanged:
 
 - ``RUNG_POLICY``: ``scripted`` (a two-arm motion check with no model) or ``direct`` (the
-  bimanual Direct profile in ``RUNG_PROFILE``; ``"model": "fake"`` needs no key, any other
-  model uses its paid API with the key from the environment, e.g. ``GEMINI_API_KEY``)
+  bimanual Direct profile in ``RUNG_PROFILE``; ``"model": "fake"`` needs no key, Claude Code
+  uses explicit subscription auth, and API routes use provider keys)
 - ``RUNG_PROFILE``: profile JSON, default ``configs/gemini-4-argon-robodojo.json``
 - ``RUNG_OUT``: output folder for traces, recordings and ``status.json``
 - ``RUNG_MAX_CALLS``: model calls (and decisions) per episode
@@ -48,9 +48,29 @@ class Model(ModelTemplate):
         def factory(emb):
             if kind == "scripted":
                 return ScriptedBimanual(log=lambda *a: print(*a, flush=True))
-            return direct_policy(
+            policy = direct_policy(
                 profile, horizon_s=horizon, max_calls=calls, trace_root=self.out / "model"
             )
+
+            policy.finish_hint = os.environ.get("RUNG_RETURN_HOME_ON_DONE") == "1"
+            if mode := os.environ.get("RUNG_CONTACT_MODE"):
+                from rung.adapters.robodojo.contact import Contact
+
+                policy.contact = Contact(mode)
+            if os.environ.get("RUNG_PLANAR_SLIDE") == "1":
+                from rung.adapters.robodojo.planar import PlanarSlide
+
+                policy.planar_slide = PlanarSlide()
+            if os.environ.get("RUNG_RELAY_DIR"):
+                from rung.adapters.robodojo.relay import Mailbox
+
+                if getattr(policy.session, "auth", None) != "subscription":
+                    raise ValueError("RUNG_RELAY_DIR requires subscription auth")
+                policy.session.subscription_relay = Mailbox(Path(os.environ["RUNG_RELAY_DIR"]))
+            self.transport = getattr(policy.session, "transport", None)
+            return policy
+
+        self.transport = None
 
         def codec(**kw):
             return RoboDojoCodec(gripper_one_is_open=one_is_open, **kw)
@@ -58,6 +78,7 @@ class Model(ModelTemplate):
         self.rung = RungRoboDojoModel(
             factory,
             codec_factory=codec,
+            return_home_on_done=os.environ.get("RUNG_RETURN_HOME_ON_DONE") == "1",
             record_dir=self.out / "rung",
             limits=Limits(max_decisions=calls, horizon_s=horizon, max_model_calls=calls),
         )
@@ -93,7 +114,16 @@ class Model(ModelTemplate):
                     "end_reason": r.end_reason.value,
                     "decisions": r.decisions,
                     "model_calls": r.usage.calls,
-                    "usd": r.usage.dollars,
+                    "usd": None
+                    if r.usage.subscription_calls or r.usage.unknown_cost_calls
+                    else r.usage.dollars,
+                    "unknown_cost_calls": r.usage.unknown_cost_calls,
+                    "cost_basis": "subscription_tokens"
+                    if self.transport in ("agy", "codex")
+                    else "cli_estimate"
+                    if self.transport == "claude-code"
+                    else "price_table",
+                    "transport": self.transport,
                 }
                 for k, r in self.rung.results.items()
             },

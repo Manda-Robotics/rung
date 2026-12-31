@@ -75,8 +75,8 @@ def direct_policy(
 ):
     """The bimanual Direct policy a profile names, for one RoboDojo episode.
 
-    The model key comes from ``api_key`` or the provider's environment variable
-    (``GEMINI_API_KEY``). ``time_mode`` is ``paused``: RoboDojo's ``step_lim`` counts
+    API profiles use the supplied key or provider environment. Claude Code profiles
+    require local sign-in and reject explicit keys. RoboDojo's paused clock counts
     actions, so the model's thinking time does not run the task's clock.
     """
     from rung.direct_profile import build_direct_policy, load_profile

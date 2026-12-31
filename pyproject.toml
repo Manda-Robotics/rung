@@ -34,6 +34,7 @@ dev = [
   "ruff==0.17.3",
   "h5py>=3.12",
   "msgpack>=1.0",
+  "websockets>=14",
 ]
 anthropic = ["anthropic>=1.0"]
 openai = ["openai>=2.0"]

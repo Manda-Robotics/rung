@@ -12,6 +12,17 @@ ROBODOJO_REF=${ROBODOJO_REF:-f57e1633ffed59761bc8e568cfe7530c4b33381c}
 mkdir -p "$LOGS"
 export DEBIAN_FRONTEND=noninteractive OMNI_KIT_ACCEPT_EULA=Y ACCEPT_EULA=Y
 
+# A host can enumerate GPUs in nvidia-smi while CUDA returns error 999.
+# Reject it before installing dependencies or downloading simulator assets.
+python3 - <<'CUDA'
+import ctypes
+driver = ctypes.CDLL("libcuda.so.1")
+count = ctypes.c_int()
+status = driver.cuInit(0)
+if status or driver.cuDeviceGetCount(ctypes.byref(count)) or count.value < 1:
+    raise SystemExit(f"CUDA preflight failed (cuInit={status}, devices={count.value})")
+CUDA
+
 # git-lfs for the assets. A fresh container also lacks the EGL and Vulkan libraries; without
 # them Isaac Sim reports "no suitable CUDA GPU" and every camera capture fails, even though
 # nvidia-smi and torch see the GPU.
@@ -27,7 +38,15 @@ if [ ! -d RoboDojo ]; then
 fi
 cd RoboDojo
 if [ ! -f "$LOGS/install.done" ]; then
-  bash scripts/install.sh -i > "$LOGS/install.log" 2>&1
+  # Upstream --remote would replace all three gitlinks with moving branch heads.
+  sed 's/git submodule update --init --remote /git submodule update --init /' \
+    scripts/install.sh > scripts/install-rung.sh
+  bash scripts/install-rung.sh -i > "$LOGS/install.log" 2>&1
+  git submodule status > "$LOGS/submodules.txt"
+  if grep -q '^[-+U]' "$LOGS/submodules.txt"; then
+    echo "Submodules differ from the selected RoboDojo revision" >&2
+    exit 1
+  fi
   touch "$LOGS/install.done"
 fi
 if [ ! -f "$LOGS/assets.done" ]; then

@@ -77,7 +77,10 @@ jobs:
           uv pip install --python /tmp/rung-wheel/bin/python dist/*.whl
           cd /tmp
           /tmp/rung-wheel/bin/rung --help
-          /tmp/rung-wheel/bin/rung --scene banana_in_bowl --policy scripted
+          /tmp/rung-wheel/bin/rung doctor --json
+          /tmp/rung-wheel/bin/rung plan --env mock --model fake --json
+          /tmp/rung-wheel/bin/rung run --scene banana_in_bowl --policy scripted --out /tmp/first
+          /tmp/rung-wheel/bin/rung inspect /tmp/first --json
           /tmp/rung-wheel/bin/rung-probes --embodiment mock
       - uses: actions/upload-artifact@v4
         with:

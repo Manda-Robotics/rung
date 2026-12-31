@@ -95,6 +95,8 @@ class ModelUsage:
     dollars: float = 0.0
     latency_s: float = 0.0
     calls: int = 0
+    subscription_calls: int = 0
+    """CLI calls metered in tokens only. Dollar figures exclude these calls."""
     unknown_cost_calls: int = 0
     """Attempts whose billable usage is unavailable. Dollars are a lower bound if nonzero."""
 
@@ -106,4 +108,5 @@ class ModelUsage:
         self.dollars += other.dollars
         self.latency_s += other.latency_s
         self.calls += other.calls
+        self.subscription_calls += other.subscription_calls
         self.unknown_cost_calls += other.unknown_cost_calls

@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Run episodes on the mock tabletop: one scene, one interface, one model.
+"""Run mock tabletop episodes. Inspect availability without making model calls.
+
+    rung models --json
+    rung robots --json
+    rung doctor --json
+    rung plan --env robodojo --model gemini-4-argon --json
+    rung run --policy scripted --out runs/first
+    rung inspect runs/first --json
 
     # scripted reference, no model or API key
     rung --scene banana_in_bowl --policy scripted
@@ -37,7 +44,13 @@ from pathlib import Path
 from rung import __version__
 from rung.backends.prices import VERSION as PRICES_VERSION
 from rung.contracts.trace import RunProvenance, TraceWriter
-from rung.direct_profile import DirectProfile, build_direct_policy, load_profile
+from rung.direct_profile import (
+    DirectProfile,
+    build_direct_policy,
+    direct_auth,
+    load_profile,
+    validate_direct_route,
+)
 from rung.executor import Executor
 from rung.factory import VENDORS, build_backend, build_grounding
 from rung.grasp import AnalyticGraspPlanner
@@ -87,6 +100,7 @@ def build_policy(args, embodiment):
             raise SystemExit("--policy direct needs --model (fake needs no API key)")
         profile = load_profile(args.profile) if args.profile else DirectProfile()
         profile.model = args.model
+        profile.auth = args.auth
         if args.effort:
             profile.effort = args.effort
         return build_direct_policy(profile)
@@ -107,6 +121,17 @@ def git_revision() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("models", "robots", "doctor", "plan"):
+        from rung.preflight import main as preflight
+
+        return preflight(argv)
+    if argv and argv[0] == "inspect":
+        from rung.inspect_run import main as inspect_run
+
+        return inspect_run(argv[1:])
+    if argv and argv[0] == "run":
+        argv = argv[1:]
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -117,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         "--policy",
         default="scripted",
         choices=["scripted", "random", "l0", "l2", "direct"],
-        help="which rung: direct moves the gripper through tools over a native Gemini "
+        help="direct moves the gripper through tools over a Claude, Gemini or OpenAI "
         "session, l0 names poses and does its own metric reasoning, l2 names "
         "objects and primitives and the harness supplies the geometry. scripted and "
         "random are references, not policies under test.",
@@ -126,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--profile",
         help="direct only: JSON profile with model settings and DirectConfig fields",
+    )
+    ap.add_argument(
+        "--auth",
+        choices=["offline", "api", "subscription"],
+        help="Direct only. Use Claude Code, Antigravity or Codex for subscriptions.",
     )
     ap.add_argument("--vendor", choices=sorted(BACKENDS))
     ap.add_argument("--effort", help="low, medium, high; swept on validation tasks only")
@@ -139,13 +169,42 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", type=int)
     ap.add_argument("--out", help="directory for traces, recordings and provenance")
     ap.add_argument("--max-decisions", type=int, default=25)
-    ap.add_argument("--max-dollars", type=float, default=2.0)
+    ap.add_argument("--max-dollars", type=float, default=None)
     ap.add_argument("--horizon", type=float, default=180.0)
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
+    if args.policy in ("scripted", "random") and (args.model or args.vendor or args.profile):
+        ap.error("Reference policies ignore model settings. Choose --policy direct, l0 or l2.")
+    if args.policy != "direct" and (args.auth or args.profile):
+        ap.error("--auth and --profile require --policy direct")
     if args.episodes < 1:
         ap.error("--episodes must be at least 1")
 
+    if args.policy == "direct":
+        if not args.model:
+            ap.error("--policy direct needs --model (fake needs no API key)")
+        try:
+            profile_auth = load_profile(args.profile).auth if args.profile else None
+            if args.auth is not None and profile_auth is not None and args.auth != profile_auth:
+                ap.error("Conflicting profile and CLI auth modes")
+            requested_auth = args.auth if args.auth is not None else profile_auth
+            provider = validate_direct_route(args.model, args.vendor, auth=requested_auth)
+            args.auth = direct_auth(provider, requested_auth)
+            if args.auth == "subscription" and provider == "gemini":
+                level = args.model.rsplit("-", 1)[1]
+                if args.effort and args.effort != level:
+                    ap.error("Gemini --effort must match the model suffix")
+                args.effort = level
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
+
+    tokens_only = args.auth == "subscription" and provider in ("gemini", "openai")
+    if tokens_only and args.max_dollars is not None:
+        ap.error(
+            "Subscription client reports tokens only. Use --max-decisions instead of --max-dollars."
+        )
+    if args.max_dollars is None:
+        args.max_dollars = 2.0
     scenes = sorted(SCENES) if args.all else [args.scene]
     limits = Limits(
         horizon_s=args.horizon,
@@ -158,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     recorder = Recorder(out / "episodes") if out else None
 
     results: list[EpisodeResult] = []
+    failed_call = False
     for scene in scenes:
         for episode in range(args.episodes):
             embodiment = SCENES[scene]()
@@ -167,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
                 if "credential" in str(exc).lower() or "api key" in str(exc).lower():
                     print(
                         f"rung: {str(exc).rstrip('.')}. Set the model's API key "
-                        "(for example GEMINI_API_KEY), or use --policy scripted or "
+                        "or use --policy scripted or "
                         "--policy direct --model fake.",
                         file=sys.stderr,
                     )
@@ -184,17 +244,33 @@ def main(argv: list[str] | None = None) -> int:
                 episode_seed=seed,
             )
             results.append(result)
+            if args.auth == "subscription" and not tokens_only:
+                print("Claude Code cost is an estimate. Actual charges are unverified.")
+            if result.error and args.policy == "direct":
+                print(f"rung: {result.error}", file=sys.stderr)
             if not args.quiet:
                 print(result.summary())
                 for note in result.notes:
                     print(f"    {note}")
 
+            if args.policy == "direct" and result.usage.unknown_cost_calls:
+                print(
+                    "Call failed or cost unknown. Stopping batch without fallback.", file=sys.stderr
+                )
+                failed_call = True
+                break
+        if failed_call:
+            break
+
     solved = sum(r.success for r in results)
     spent = sum(r.usage.dollars for r in results)
+    cost_label = "subscription (tokens only)" if tokens_only else f"${spent:.3f}"
+    if failed_call:
+        cost_label = "cost unknown"
     decisions = sum(r.decisions for r in results)
     print(
         f"\n{solved}/{len(results)} episodes solved, {decisions} model decisions, "
-        f"${spent:.3f}, {sum(r.wall_seconds for r in results):.0f} s wall"
+        f"{cost_label}, {sum(r.wall_seconds for r in results):.0f} s wall"
     )
 
     if out:
@@ -219,14 +295,25 @@ def main(argv: list[str] | None = None) -> int:
             notes={
                 "scenes": scenes,
                 "episodes_per_scene": args.episodes,
+                "completed_results": len(results),
+                "interrupted": failed_call,
                 "solved": solved,
-                "dollars": spent,
+                "dollars": None if tokens_only or failed_call else spent,
+                "transport": getattr(getattr(policy, "session", None), "transport", None),
+                "auth": args.auth,
+                "cost_basis": "subscription_tokens"
+                if tokens_only
+                else "cli_estimate"
+                if args.auth == "subscription"
+                else "price_table",
             },
         ).write(out / "provenance.json")
         (out / "results.json").write_text(
             json.dumps([r.summary() for r in results], indent=2), encoding="utf-8"
         )
         print(f"wrote {out}")
+    if failed_call:
+        return 2
     return 0 if solved == len(results) else 1
 
 

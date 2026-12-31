@@ -40,3 +40,30 @@ def test_invalid_episode_count_fails_before_creating_output(tmp_path, capsys, ep
     assert exc.value.code == 2
     assert "--episodes must be at least 1" in capsys.readouterr().err
     assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("vendor", "model"),
+    [
+        ("openai", "claude-opus-5"),
+        ("anthropic", "fake"),
+        ("gemini", "gpt-6-astra"),
+        ("anthropic", "gemini-4-argon"),
+    ],
+)
+def test_direct_rejects_unsupported_routes_before_setup(vendor, model, tmp_path, capsys):
+    out = tmp_path / "invalid"
+    with pytest.raises(SystemExit) as exc:
+        main(["--policy", "direct", "--vendor", vendor, "--model", model, "--out", str(out)])
+    assert exc.value.code == 2
+    error = capsys.readouterr().err
+    assert "unsupported Direct route" in error and vendor in error
+    assert "GEMINI_API_KEY" not in error
+    assert not out.exists()
+
+
+def test_direct_builder_rejects_unregistered_model():
+    from rung.direct_profile import DirectProfile, build_direct_policy
+
+    with pytest.raises(ValueError, match="no price on record"):
+        build_direct_policy(DirectProfile(model="claude-5-6"))

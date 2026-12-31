@@ -103,6 +103,17 @@ not try to solve the task, so RoboDojo grades it a failure.
 
 ## 3. Run one episode with a model
 
+For all three [subscription profiles](../../docs/subscriptions.md), sign in on the policy host.
+
+For the experimental Claude API and Claude Code routes see [Claude Direct](../../docs/claude-direct.md).
+
+The documented live example uses Gemini. For an experimental OpenAI route,
+copy the bimanual JSON profile, change its model to a priced GPT ID listed by
+`rung models`, set `RUNG_PROFILE` to the absolute path and configure
+`OPENAI_API_KEY`. Check the model, effort and token limits for your account.
+This route has offline transport tests only. The existing Gemini episode result
+applies exclusively to that Gemini configuration.
+
 ```sh
 export GEMINI_API_KEY="your-api-key"
 RUNG_MAX_CALLS=12 bash /workspace/rung/deploy/robodojo/run.sh general_pickup direct
@@ -122,7 +133,13 @@ whole path, including the policy server and the bimanual tools, with no key and 
 
 `status.json` has the episode's end reason, decisions, model calls and metered cost once the
 harness episode ends (`episode_done`); RoboDojo may end the episode first, on success. The task
-grade is RoboDojo's: look for the newest `_result.json` under `eval_result/`. Calls to a real
+grade comes from RoboDojo. Use `native_grade` in `status.json` to find the result for
+this run. The launcher assigns a unique `ROBODOJO_RUN_ID` unless one is supplied.
+It exits nonzero for a missing, stale, ambiguous or incomplete grade. A zero exit
+means evaluation finished. Check each native `success` separately. The Direct
+adapter raises the stock WebSocket action request timeout to at least 465 seconds
+to allow the subscription relay's 420-second inference window plus transport time.
+The ping timeout alone cannot extend an action request. Calls to a real
 model incur provider charges. `RUNG_MAX_CALLS` bounds them; an in-flight request still
 completes and is billed.
 
@@ -147,3 +164,64 @@ per policy server: `eval_batch` stays `false`.
 | "unknown dtype, size=0" from Omniverse | numpy 2 in the RoboDojo env; reinstall `numpy<2` and Rung with `--no-deps` |
 | An arm never moves and its receipts say `blocked` | cuRobo could not solve that pose. The receipt names the arm; the model sees it next turn |
 | The workspace sits below the arms | Table measurement fell back without depth: use env_cfg `arx_x5_rung`, not `arx_x5` |
+
+### Keeping subscription clients on your workstation
+
+For a single episode on a trusted GPU host with a verified SSH alias, use a fresh
+private mailbox and a matching profile on both sides. The worker stores model
+requests, including camera frames. Keep the workstation connected throughout.
+On the worker, from the Rung checkout, run
+
+```bash
+export RUNG_PROFILE="$PWD/configs/claude-robodojo.json"
+export RUNG_RELAY_DIR=/workspace/pickup-01
+export RUNG_OUT=/workspace/out/pickup-01
+bash deploy/robodojo/run.sh general_pickup direct
+```
+
+On the signed-in workstation, from the same revision, run
+
+```bash
+python deploy/robodojo/relay.py dojo-host /workspace/pickup-01 \
+  configs/claude-robodojo.json runs/pickup-01
+```
+
+Use the same fresh paths and matching profiles for each pair of commands.
+Gemini and Astra use `gemini-subscription-robodojo.json` and
+`astra-subscription-robodojo.json`. The client checks the local model and effort,
+saves each request before submitting it and can redeliver saved replies after
+a disconnect. An interrupted submission with no saved reply fails closed.
+Stop the relay when the evaluator exits, even if fewer than 12 calls were used.
+Only RoboDojo's fresh `_result.json` determines success. Preserve that file,
+video, configuration and traces outside the worker before cleanup.
+
+### Returning the arms after a placement
+
+For simulated tasks that require a return to the initial arm poses, set
+`RUNG_RETURN_HOME_ON_DONE=1` on the policy server. This is disabled by default.
+Only a policy `done` triggers the motion. A timeout, exhausted budget or
+`give_up` leaves the usual hold behavior in place. The controller moves one
+arm at a time toward its measured starting pose, keeping the jaw command
+unchanged. It uses at most eight seconds of the remaining simulator clock.
+It has no obstacle planner. Do not enable it for tasks that require holding
+an object in place.
+
+Record the setting alongside the profile. The post-policy motion is logged
+in `return_home.jsonl` in the episode directory. Only the simulator determines
+whether the task passed.
+
+### Experimental planar contact in simulation
+
+For the dual X5 Push T task, set `RUNG_PLANAR_SLIDE=1` in the Direct policy
+process to expose `slide_t`. The model selects an arm and full or trim motion.
+The controller estimates the red piece and gray pad from the calibrated head
+RGB-D view, closes opposing fingertips around the stem, slides at table height
+and checks for slip before releasing. If the scene is obscured, obtain a clear
+view before retrying. This assumes a fixed camera, a stationary pad and the
+simulated T dimensions. Keep it disabled on other tasks.
+
+Set `RUNG_RETURN_HOME_ON_DONE=1` to prompt Direct to reserve a decision for
+completion and trigger the simulator's arm return after an explicit done.
+Use 24 simulated seconds for Push T, 22 for stack_blocks and 12 model calls
+for the [matched experiment](../../docs/robodojo-contact.md). Native success
+still requires the independent task checks. Both switches default to off.

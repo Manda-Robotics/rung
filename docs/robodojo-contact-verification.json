@@ -1,0 +1,796 @@
+{
+  "primary": [
+    {
+      "job": "align_blocks-23-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "17ee6bf8be0bfe776f94255760b06e06b1ca1018a885139b20982183fc1e496b",
+      "actions": 120,
+      "grade": {
+        "layout_id": 23,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "d3d6ac3b1fde0f10b50bb987d8b05da39519807501ac4a0f313dd04d15b4df67"
+    },
+    {
+      "job": "align_blocks-23-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "17ee6bf8be0bfe776f94255760b06e06b1ca1018a885139b20982183fc1e496b",
+      "actions": 120,
+      "grade": {
+        "layout_id": 23,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "6ce935abe9fa00dd690c49626bdca93517a7d380e588976847aec2517b7d7d93"
+    },
+    {
+      "job": "align_blocks-23-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "17ee6bf8be0bfe776f94255760b06e06b1ca1018a885139b20982183fc1e496b",
+      "actions": 120,
+      "grade": {
+        "layout_id": 23,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "5cbb58f3ffb56b1d11e7629c06b95006c8ed108e964a2726b275e04cd7550f61"
+    },
+    {
+      "job": "align_blocks-32-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8a2cdc87b40dc7382d85e50331946004a31f0e0a01265cec99a6759be9c079e5",
+      "actions": 119,
+      "grade": {
+        "layout_id": 32,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "03ec2aa39895ba0a85634d9ec9515d4896cce9eeb2210c60b25dc7c3c7b8faf0"
+    },
+    {
+      "job": "align_blocks-32-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8a2cdc87b40dc7382d85e50331946004a31f0e0a01265cec99a6759be9c079e5",
+      "actions": 119,
+      "grade": {
+        "layout_id": 32,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "39b67c663068e2b22e8a0def68e92c905018289a77cd47d2d0d8dd8060fabecb"
+    },
+    {
+      "job": "align_blocks-32-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8a2cdc87b40dc7382d85e50331946004a31f0e0a01265cec99a6759be9c079e5",
+      "actions": 119,
+      "grade": {
+        "layout_id": 32,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "1e0bcf43aa0ab6831c359a0b3f646f4af218f5612b6317b5530d5f3737b0214c"
+    },
+    {
+      "job": "align_blocks-47-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "b75b8968ca58a54bc21fd6310c8930c1e9aee9ec96459aab36571f7be579224a",
+      "actions": 121,
+      "grade": {
+        "layout_id": 47,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "3666d71e8e500af8c7310575507403feecae81aaf1c3141143de58669ce318fc"
+    },
+    {
+      "job": "align_blocks-47-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "b75b8968ca58a54bc21fd6310c8930c1e9aee9ec96459aab36571f7be579224a",
+      "actions": 121,
+      "grade": {
+        "layout_id": 47,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "9c28686bee10c9231073b906f7c408e54928634236095157e76118d674c9ebec"
+    },
+    {
+      "job": "align_blocks-47-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "b75b8968ca58a54bc21fd6310c8930c1e9aee9ec96459aab36571f7be579224a",
+      "actions": 121,
+      "grade": {
+        "layout_id": 47,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "6c9e8a15bd99135078d116d2b2b9fdd9af3ea3b412981c6e434d89269bd50ecb"
+    },
+    {
+      "job": "push_T-17-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "116448269ad94b1b94b0cfea7761b745150ed5a96929adb2fe38a384b5428598",
+      "actions": 340,
+      "grade": {
+        "layout_id": 17,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "3ad40862c8be37b93dce13a0fd5e0d5cf87afea1e4c5127fd9878283526fe972"
+    },
+    {
+      "job": "push_T-17-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "116448269ad94b1b94b0cfea7761b745150ed5a96929adb2fe38a384b5428598",
+      "actions": 357,
+      "grade": {
+        "layout_id": 17,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "1213082f8881245a0e47594c1b1e164b5156dd8e8965347e831f02383ec254bb"
+    },
+    {
+      "job": "push_T-17-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "116448269ad94b1b94b0cfea7761b745150ed5a96929adb2fe38a384b5428598",
+      "actions": 445,
+      "grade": {
+        "layout_id": 17,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "74892d222ddf696a2f11a133604898f9d86f9ba09027efbcda0757ac4cf8cd59"
+    },
+    {
+      "job": "push_T-6-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "7308fe63bbf8378131dd95088d2da759c751901d4415a8ceafe88394997a8ffc",
+      "actions": 600,
+      "grade": {
+        "layout_id": 6,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": true,
+      "verified_calls": 5,
+      "archive_sha256": "17f2d4316cf3065c2db9dcbb39ef75aa704cfbb6334593829cbd7296ef8a0f7a"
+    },
+    {
+      "job": "push_T-6-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "7308fe63bbf8378131dd95088d2da759c751901d4415a8ceafe88394997a8ffc",
+      "actions": 600,
+      "grade": {
+        "layout_id": 6,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "f4861f38e02e3712b5962ba7faddd409cb073f20c317155f2e229dafb393d416"
+    },
+    {
+      "job": "push_T-6-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "7308fe63bbf8378131dd95088d2da759c751901d4415a8ceafe88394997a8ffc",
+      "actions": 600,
+      "grade": {
+        "layout_id": 6,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "787f4ef41ff87a32b9b28ecf31a5739c36508edbb610511392e1f3d1b4c87113"
+    },
+    {
+      "job": "push_T-7-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8ff06ae0fd38e2757ce6461f64217773bc6aebedb21a1c66cbd5d81ac76e9081",
+      "actions": 600,
+      "grade": {
+        "layout_id": 7,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "9f7337012bdb695d4c52ebc03c00dc7f61a7a64646675d3f3d9db61e562f4206"
+    },
+    {
+      "job": "push_T-7-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8ff06ae0fd38e2757ce6461f64217773bc6aebedb21a1c66cbd5d81ac76e9081",
+      "actions": 429,
+      "grade": {
+        "layout_id": 7,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "32f82d192d295114f2c0eaae0befbd24d7060b55ee823755e9beadf438f9bc18"
+    },
+    {
+      "job": "push_T-7-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "8ff06ae0fd38e2757ce6461f64217773bc6aebedb21a1c66cbd5d81ac76e9081",
+      "actions": 212,
+      "grade": {
+        "layout_id": 7,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 1,
+      "archive_sha256": "9042801322ec5ec1c964215e27a7cb798d571293eec8afbef7c2d74dab6668a3"
+    },
+    {
+      "job": "stack_blocks-11-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "6b46e90935e4f80d4c18326755e18fe64c5db0fd0143776c43c75f79cf2a9753",
+      "actions": 503,
+      "grade": {
+        "layout_id": 11,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "b2dff7cd977bfcf98bc70d80a8dbe7d65c9a7061477886f3e6c9561e67857d0a"
+    },
+    {
+      "job": "stack_blocks-11-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "6b46e90935e4f80d4c18326755e18fe64c5db0fd0143776c43c75f79cf2a9753",
+      "actions": 550,
+      "grade": {
+        "layout_id": 11,
+        "success": false,
+        "score": 0.15
+      },
+      "client_error": false,
+      "verified_calls": 7,
+      "archive_sha256": "2bcfb0e7272a09abcc7ef2d443cf12d63ea5a08b41978932d6a29add7f589f37"
+    },
+    {
+      "job": "stack_blocks-11-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "6b46e90935e4f80d4c18326755e18fe64c5db0fd0143776c43c75f79cf2a9753",
+      "actions": 499,
+      "grade": {
+        "layout_id": 11,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "20ed66513ef498f3929b6d4390f19dd31ec7355195e97a4237bde0b5a028cce5"
+    },
+    {
+      "job": "stack_blocks-13-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d7012943208590474c6cb2eb639c349ac9650002cadb543619be1251a3207c51",
+      "actions": 460,
+      "grade": {
+        "layout_id": 13,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "0ea289f6369c37cb97bfff4590ae474f7dc65fd06faae3f6a8c1e417af572f18"
+    },
+    {
+      "job": "stack_blocks-13-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d7012943208590474c6cb2eb639c349ac9650002cadb543619be1251a3207c51",
+      "actions": 460,
+      "grade": {
+        "layout_id": 13,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "62e68bb87da6d2435ab084dd08cbf78cd005f88fb9002863b4aa18c5a15ea5e6"
+    },
+    {
+      "job": "stack_blocks-13-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d7012943208590474c6cb2eb639c349ac9650002cadb543619be1251a3207c51",
+      "actions": 460,
+      "grade": {
+        "layout_id": 13,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "30e85f71277c6a8a782eb049d91a8ca74e0d6723b1685080e2650ddfcc53d9db"
+    },
+    {
+      "job": "stack_blocks-25-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "0dddca898d2ebaa88deb286d73f3c1074468a7f46b0de1086aae7149bf2e3df8",
+      "actions": 492,
+      "grade": {
+        "layout_id": 25,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "b6730018b1bef4deab6f64c3b901e21e71f4d77137dda60915eeb26b6d6b465f"
+    },
+    {
+      "job": "stack_blocks-25-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "0dddca898d2ebaa88deb286d73f3c1074468a7f46b0de1086aae7149bf2e3df8",
+      "actions": 494,
+      "grade": {
+        "layout_id": 25,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 7,
+      "archive_sha256": "428d8a99f6dc0d475034775de7bbe637da8377597352021bcd53ca9059f9cbee"
+    },
+    {
+      "job": "stack_blocks-25-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "0dddca898d2ebaa88deb286d73f3c1074468a7f46b0de1086aae7149bf2e3df8",
+      "actions": 488,
+      "grade": {
+        "layout_id": 25,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "1d2d6a7adaaa633236499906178436cf8573906d221c21f4276e43691c7a7d1e"
+    }
+  ],
+  "additional": [
+    {
+      "job": "push_T-2-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "9463f11813a0c1a563bfa88a939e564631532c428e4698c7701930ac3e5ae2d0",
+      "actions": 561,
+      "grade": {
+        "layout_id": 2,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "663396c9b16ad0d190a16117d9abdded763b61ea83f6268996871e2d00771fee"
+    },
+    {
+      "job": "push_T-2-claude",
+      "model": "claude-opus-5",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "9463f11813a0c1a563bfa88a939e564631532c428e4698c7701930ac3e5ae2d0",
+      "actions": 537,
+      "grade": {
+        "layout_id": 2,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "dc85893451cb2acf9d2989744edf0d179bf3eaca554ff09d6ef4a2ee3543601c"
+    },
+    {
+      "job": "push_T-2-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "9463f11813a0c1a563bfa88a939e564631532c428e4698c7701930ac3e5ae2d0",
+      "actions": 538,
+      "grade": {
+        "layout_id": 2,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 4,
+      "archive_sha256": "d690e2438ff53140e990833734b352ec0ba9d3a88174af5354c41ebc20b6067c"
+    },
+    {
+      "job": "push_T-22-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "04cc33bc7da5e42af2a6bef35e38d2b1172160b2086c9afb4e8e63797a0cccc6",
+      "actions": 480,
+      "grade": {
+        "layout_id": 22,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "8884266b0e85ec665990a59506326eb3696899e59fc667cb0d185894c3392545"
+    },
+    {
+      "job": "push_T-22-claude",
+      "model": "claude-opus-5",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "04cc33bc7da5e42af2a6bef35e38d2b1172160b2086c9afb4e8e63797a0cccc6",
+      "actions": 481,
+      "grade": {
+        "layout_id": 22,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "a6152ec43f7e87fb93027ed3e3eedf9a6de610bbd3a476c00e8328958e4d4087"
+    },
+    {
+      "job": "push_T-22-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "04cc33bc7da5e42af2a6bef35e38d2b1172160b2086c9afb4e8e63797a0cccc6",
+      "actions": 480,
+      "grade": {
+        "layout_id": 22,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "f5c46f626f126dfa4e4384e59f86e976277f2270226a2212c67d5fae8c06c12f"
+    },
+    {
+      "job": "push_T-3-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "f43aa6cc64ad139bb1875d421e7895cb9c4c2547042f3cf2a8640d84bbda59d1",
+      "actions": 583,
+      "grade": {
+        "layout_id": 3,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "20a621815dbc6d1a33538a6405799fcd45e824015a7689835736e38177ded590"
+    },
+    {
+      "job": "push_T-3-claude",
+      "model": "claude-opus-5",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "f43aa6cc64ad139bb1875d421e7895cb9c4c2547042f3cf2a8640d84bbda59d1",
+      "actions": 579,
+      "grade": {
+        "layout_id": 3,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "a794076ede9185c36f71786925b2b45a373828f88d606d0c21c221f78bded171"
+    },
+    {
+      "job": "push_T-3-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "f43aa6cc64ad139bb1875d421e7895cb9c4c2547042f3cf2a8640d84bbda59d1",
+      "actions": 570,
+      "grade": {
+        "layout_id": 3,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "320d2537bf92bac6ae0ce8782df512f70f497f60962ba092b2592fab8f7cc7fc"
+    }
+  ],
+  "development": [
+    {
+      "job": "push_T-29-astra-subscription-dev2",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "027acd40af41f2a4a8920764152b5d19ef3ca259e9cbb565b2d862097e539def",
+      "actions": 508,
+      "grade": {
+        "layout_id": 29,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "bd62fbf41c03d4a256ac27589f4929eb8115f03d65d230efa3628638d8edb6e0"
+    },
+    {
+      "job": "push_T-29-claude-dev2",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "027acd40af41f2a4a8920764152b5d19ef3ca259e9cbb565b2d862097e539def",
+      "actions": 509,
+      "grade": {
+        "layout_id": 29,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "e49eea024f5416d7446a3c30fd9684ec8519228d67a9b6d0e1a9c9bef7c0ef5e"
+    },
+    {
+      "job": "push_T-29-gemini-subscription-dev2",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "027acd40af41f2a4a8920764152b5d19ef3ca259e9cbb565b2d862097e539def",
+      "actions": 509,
+      "grade": {
+        "layout_id": 29,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "8c6b8a8ac4033ee798013d548f3434fd85da8195b294115200fbf36d34e87a08"
+    },
+    {
+      "job": "stack_blocks-37-astra-subscription-dev2",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d81afd2be7ac97893c3a4857b258dffbfc64d9ee4d66a0dcdf08eed43406e078",
+      "actions": 300,
+      "grade": {
+        "layout_id": 37,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "ff74e36aa10d28370761c68db561288c7d01e0f8f441f1d4269e69d9e2c025eb"
+    },
+    {
+      "job": "stack_blocks-37-claude-dev2",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d81afd2be7ac97893c3a4857b258dffbfc64d9ee4d66a0dcdf08eed43406e078",
+      "actions": 300,
+      "grade": {
+        "layout_id": 37,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "169a1c9d3163f5effc58f038e1624b01849b660e1fbbd57c964393d59c23a0d1"
+    },
+    {
+      "job": "stack_blocks-37-gemini-subscription-dev2",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "d81afd2be7ac97893c3a4857b258dffbfc64d9ee4d66a0dcdf08eed43406e078",
+      "actions": 300,
+      "grade": {
+        "layout_id": 37,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "a00adb91a1764ec69edda30ee2a5b0bce910339b44f3c95f5ca4c0c11ece69b1"
+    }
+  ],
+  "challenge": [
+    {
+      "job": "push_T-41-astra-subscription",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 6,
+      "archive_sha256": "1961f0b9195045868fa9004dedcac9a76ff5b9d4b99412c528aeb2c18c3b0ce8"
+    },
+    {
+      "job": "push_T-41-claude",
+      "model": "claude-opus-5",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 9,
+      "archive_sha256": "c91a1530eb9d0af471697b2be5cf0011bfac14c90221b2e3814e7ea6cdd2ca4a"
+    },
+    {
+      "job": "push_T-41-gemini-subscription",
+      "model": "gemini-helium-low",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 5,
+      "archive_sha256": "ed8a3e070c85a90d28988aa38a5aacf76fd6c5934f5e5e2aa6c4ab92cf8f0acc"
+    }
+  ],
+  "timing_followup": [
+    {
+      "job": "push_T-41-astra-subscription-pace",
+      "model": "gpt-6-astra",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 593,
+      "grade": {
+        "layout_id": 41,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "edee8514dc8050fad76c4466eda39ec6c3bf08f64da8c9cc8064a7f91773f4c5"
+    },
+    {
+      "job": "push_T-41-claude-pace",
+      "model": "claude-opus-5",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 593,
+      "grade": {
+        "layout_id": 41,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "530fdf8f7f8ec490f1708ea90d5e4923420cf2f6eab4b110be7ea1e54e4da5dd"
+    },
+    {
+      "job": "push_T-41-gemini-subscription-pace",
+      "model": "gemini-helium-low",
+      "revision": "1c10b37a3474aab07beb38ff4b562c5338708668",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 593,
+      "grade": {
+        "layout_id": 41,
+        "success": true,
+        "score": 1.0
+      },
+      "client_error": false,
+      "verified_calls": 3,
+      "archive_sha256": "eee7f2387200f36a8ddebda7d6e52bae0fec3efa64f439b8a5c7c76098bedc97"
+    }
+  ],
+  "release_followup": [
+    {
+      "job": "push_T-41-astra-subscription-reopen",
+      "model": "gpt-6-astra",
+      "revision": "3b3d6521a921de2ff6c7e91103eee407c0ae33d0",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "bcecd7856a91252a453c7b5c7dcda5e2d19b7bdaedfbefdb9ef4b5a086d20485"
+    },
+    {
+      "job": "push_T-41-claude-reopen",
+      "model": "claude-opus-5",
+      "revision": "3b3d6521a921de2ff6c7e91103eee407c0ae33d0",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "bff2762fc9af304b62a452835d24cd8c38aa3ed62d54b31575a606fb927bfba7"
+    },
+    {
+      "job": "push_T-41-gemini-subscription-reopen",
+      "model": "gemini-helium-low",
+      "revision": "3b3d6521a921de2ff6c7e91103eee407c0ae33d0",
+      "layout_hash": "a608eaf167ccd823feb86f89f8f9babd238a0e654e2769c4a29dd9bf2ff812de",
+      "actions": 600,
+      "grade": {
+        "layout_id": 41,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 2,
+      "archive_sha256": "43478214ca7bfd10f2fa4a6509d3c93ace34174980040e5b31c639d2c6b6acc1"
+    }
+  ],
+  "retry": [
+    {
+      "job": "push_T-6-astra-subscription-retry",
+      "model": "gpt-6-astra",
+      "revision": "3ca28258a4a289d286ac0b37a7c41d44452257fe",
+      "layout_hash": "7308fe63bbf8378131dd95088d2da759c751901d4415a8ceafe88394997a8ffc",
+      "actions": 600,
+      "grade": {
+        "layout_id": 6,
+        "success": false,
+        "score": 0.0
+      },
+      "client_error": false,
+      "verified_calls": 7,
+      "archive_sha256": "30a67abf425d3ea059605e6bfda2afdc01a900f7a1521b30f8be7357a015f6bf"
+    }
+  ]
+}

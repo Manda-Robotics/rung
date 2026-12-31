@@ -103,3 +103,26 @@ def test_strict_schema_keeps_optional_step_fields_nullable_and_required():
     s.complete("system", [TextBlock("camera")], tools("both", action_sequence=True))
     wire = next(t for t in requests[0]["tools"] if t["name"] == "execute_sequence")
     assert wire["strict"] and wire["parameters"] == strict
+
+
+def test_direct_profile_sends_only_to_requested_transport(monkeypatch):
+    from rung.backends.native_http import NativeHTTP
+    from rung.direct_profile import DirectProfile, build_direct_policy
+
+    requests = []
+
+    def capture(self, **body):
+        requests.append((self.endpoint, self.headers, body))
+        return response()
+
+    monkeypatch.setattr(NativeHTTP, "create", capture)
+    monkeypatch.setenv("GEMINI_API_KEY", "wrong")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-token")
+    session = build_direct_policy(DirectProfile(model="gpt-6-astra")).session
+    result = session.complete("system", [TextBlock("camera"), ImageBlock(b"fixture")], tools())
+    assert result.tool_calls[0].name == "observe"
+    assert len(requests) == 1
+    endpoint, headers, body = requests[0]
+    assert endpoint == "https://api.openai.com/v1/responses"
+    assert headers == {"Authorization": "Bearer test-token"}
+    assert body["model"] == "gpt-6-astra"

@@ -12,6 +12,9 @@ The guides below render directly on GitHub and are included in source distributi
 | [Contracts and adapters](contracts.md) | Frames, units, observations, actions, traces and adapter checklist |
 | [Evaluation protocol](protocol.md) | Task roles, timing, controls, budgets and reporting |
 | [RoboLab deployment](../deploy/robolab/README.md) | Single-GPU setup, calibration, probes and task suites |
+| [Push T and task completion](robodojo-contact.md) | Matched rerun, visual sliding, in-contact correction and known limitations |
+| [RoboDojo contact verification](robodojo-contact-verification.md) | Wrist feedback, loaded reach, 27 fresh trials and a separate nine-trial handoff check |
+| [RoboDojo matched evaluation](robodojo-matched.md) | Three subscription profiles on stacking and T alignment, with native grades and follow-up experiments |
 | [Architecture decisions](decisions.md) | Design rationale and historical changes |
 | [Contributing](../CONTRIBUTING.md) | Development setup, tests, formatting and coverage |
 

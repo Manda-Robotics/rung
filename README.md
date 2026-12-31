@@ -28,6 +28,18 @@ Gemini 4 Argon on RoboLab; native task grade: success. The video shows simulatio
 with physics paused during inference. [Download the complete worked recording](https://github.com/Manda-Robotics/rung/releases/download/v0.1.0/example-robolab-episode.zip)
 to inspect the actions, state, model calls and execution receipts.
 
+## Start from a coding agent
+
+[Plan a run from Codex or Claude Code](docs/agents.md). After installation, check
+the public Direct routes offline before preparing a GPU or using an API key.
+
+```sh
+rung robots --json
+rung models --json
+rung doctor --json
+rung plan --env robodojo --model gemini-4-argon --auth api --json
+```
+
 ## Installation
 
 Requires **Python 3.11+**. The offline mock needs no GPU, simulator or API key.
@@ -56,8 +68,47 @@ The core depends on NumPy and Pillow. Install optional extras for your workflow:
 | `api` | `uv pip install -e ".[api]"` | Remote API client and wire codec |
 | `dev` | `uv pip install -e ".[dev]"` | Tests, branch coverage and Ruff |
 
-The direct Gemini interface uses REST and needs no SDK extra. This is an early release;
+The Claude, Gemini and OpenAI Direct API profiles use REST and need no SDK extra. This is an early release;
 pin a commit or release when building on its APIs.
+
+## Run Claude, Gemini or Astra with a subscription
+
+[Choose a signed-in client](docs/subscriptions.md) on the policy machine.
+Check available Gemini and Astra models, then run one on the CPU tabletop mock.
+This uses your subscription quota and sends synthetic images to the provider.
+
+```sh
+rung models --subscription gemini --json
+rung models --subscription astra --json
+rung run --policy direct --auth subscription --model gpt-6-astra --effort low --max-decisions 3 --out runs/astra
+rung inspect runs/astra --json
+```
+
+Three decisions test the control loop. An unsolved scene returns exit 1.
+The same Direct workflow accepts an exact Gemini variant or Claude ID.
+
+All three subscription clients completed the [same simulated RoboDojo pickup](docs/robodojo-pickup/README.md)
+in separate graded episodes. See the [SSH instructions](deploy/robodojo/README.md#keeping-subscription-clients-on-your-workstation)
+to keep sign-ins on your workstation while Isaac Sim runs remotely.
+
+The [contact study](docs/robodojo-contact-verification.md) follows all three clients
+through stacking and two-arm slides. It separates development cases from fresh layouts
+and documents failures during withdrawal and return to home.
+
+### Claude Direct
+
+[Use Claude Code with your own subscription](docs/claude-direct.md) or select
+the Anthropic Messages API explicitly. Both routes are experimental on the
+tabletop mock and RoboDojo. Check the installed client and plan an episode
+without requesting inference.
+
+```sh
+rung doctor --check-claude --json
+rung plan --env mock --model claude-opus-5 --auth subscription --json
+```
+
+Check the exact model ID available to your account. Subscription mode never
+falls back to a paid API key. See the subscription guide for the scope of the live checks.
 
 ## Quickstart
 

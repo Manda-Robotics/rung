@@ -555,6 +555,9 @@ class DirectPolicy:
         budgets: dict | None = None,
     ):
         self.session, self.cfg = session, config or DirectConfig()
+        self.planar_slide = None
+        self.contact = None
+        self.finish_hint = False
         self.budgets = budgets
         self.pending_usage = ModelUsage()
         self._accepted_call_id = None
@@ -578,6 +581,11 @@ class DirectPolicy:
             raise ValueError("bimanual profile needs an embodiment that declares two arms")
         self.instruction, self.caps = instruction, capabilities
         self.session.reset()
+        if self.planar_slide is not None:
+            self.planar_slide.home.clear()
+            self.planar_slide.pad = self.planar_slide.part = None
+        if self.contact is not None:
+            self.contact.home.clear()
         self.pending_usage = ModelUsage()
         self._accepted_call_id = None
         self._geometry_receipt = None
@@ -631,6 +639,8 @@ class DirectPolicy:
         self._geometry_receipt = None
         self._sequence_targets = None
         self._sequence_result = None
+        self._slide_targets = None
+        self._contact_targets = None
         self._clear_look()
         state = {
             "task": self.instruction,
@@ -759,7 +769,10 @@ class DirectPolicy:
             blocks.append(
                 TextBlock(
                     camera_geometry_text(
-                        self._shown(observation, extra_views), observation.tcp, self.cfg.image_scale
+                        self._shown(observation, extra_views),
+                        observation.tcp,
+                        self.cfg.image_scale,
+                        root_frame=self.caps.notes.get("root_frame") if self.cfg.bimanual else None,
                     )
                 )
             )
@@ -893,6 +906,31 @@ class DirectPolicy:
                     "need not be robot-left. Estimate reference locations from RGB; "
                     "no object state or native score is available."
                 )
+            if self.finish_hint and (self.contact is None or self.contact.mode != "edge"):
+                system += (
+                    "\nThe trial requires both arms home. Calling done triggers automatic return. "
+                    "Reserve a call and 4 simulated seconds for done. Release objects first. "
+                    "Do not spend the last call waiting or verifying a stable placement."
+                )
+            if self.contact is not None:
+                estimate = self.contact.measure(observation, self.caps)
+                tool_specs.append(self.contact.tool)
+                system += "\n" + self.contact.hint
+                blocks.append(TextBlock(f"Current depth estimates: {estimate}"))
+            if self.planar_slide is not None:
+                from rung.adapters.robodojo.planar import SLIDE
+
+                estimate = self.planar_slide.measure(observation, self.caps)
+                tool_specs.append(SLIDE)
+                system += (
+                    "\nUse slide_t for planar contact. Use full with suggested_arm. "
+                    "When handoff_to is set, full stages the T and parks the donor. "
+                    "After remeasurement, use full with the receiver. "
+                    "Use trim for small residuals. The T must not "
+                    "lift. When aligned within 4 mm and 5 degrees, call done promptly. "
+                    "Measurements are visual estimates, not grader feedback."
+                )
+                blocks.append(TextBlock(f"Current visual T registration: {estimate}"))
             response = self.session.complete(system, blocks, tool_specs)
         except Exception:
             if self.session.turn > before:
@@ -944,6 +982,14 @@ class DirectPolicy:
                 "native_session_id": self.session.session_id,
                 "native_turn": self.session.turn,
             }
+            if self.contact is not None and call.name == self.contact.tool.name:
+                self._contact_targets = self.contact.plan(args, self.caps)
+                self._accepted_call_id = call.id
+                return Decision(call.name, args["note"], payload=payload)
+            if call.name == "slide_t" and self.planar_slide is not None:
+                self._slide_targets = self.planar_slide.plan(args["arm"], args["mode"], self.caps)
+                self._accepted_call_id = call.id
+                return Decision(call.name, args["note"], payload=payload)
             if call.name == "project_table":
                 from rung.interfaces.table_projection import project_table_pixel
 
@@ -1608,6 +1654,24 @@ class DirectPolicy:
         after the partial result is recorded. ``observe`` (the embodiment's) lets a look
         capture the view at its viewpoint before returning.
         """
+        contact = getattr(self, "_contact_targets", None)
+        slide = getattr(self, "_slide_targets", None)
+        if contact or slide:
+            # Finalization must see completed phases even when the loop interrupts.
+            result = self._sequence_result = {"phases": []}
+            try:
+                if contact:
+                    self._contact_targets = None
+                    self.contact.execute(contact, execute_target, result=result)
+                else:
+                    self._slide_targets = None
+                    self.planar_slide.execute(
+                        slide, execute_target, observe, self.caps, result=result
+                    )
+            except BaseException:
+                result["interrupted"] = True
+                raise
+            return
         if getattr(self, "_look_targets", None):
             return self._execute_look(execute_target, observe)
         targets = self._sequence_targets

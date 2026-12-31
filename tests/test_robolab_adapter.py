@@ -610,17 +610,13 @@ def test_a_motion_that_ran_out_of_time_is_not_reported_as_unreachable():
     move, so a reachable target is not described as unreachable.
     """
     from rung.adapters.robolab.bridge import _expiry_reason
-    from rung.contracts.action import GripperAction, GripperCommand, TCPTarget
-    from rung.contracts.frames import Pose
-
-    target = TCPTarget(
-        pose=Pose(np.array([0.60, 0.0, 0.10]), np.array([1.0, 0, 0, 0])),
-        gripper=GripperCommand(GripperAction.HOLD),
-    )
+    from rung.contracts.action import TCPTarget
 
     def observation_at(x):
         return to_observation(fake_obs(flange=(x, 0.0, 0.10)), t=0.0)
 
+    # The flange and TCP have different origins. Compare the measured TCPs.
+    target = TCPTarget(pose=observation_at(0.60).tcp)
     start = observation_at(0.37)
     moved = _expiry_reason(
         target, start, observation_at(0.57), np.abs(np.array([0.03, 0.0, 0.0])), 0
@@ -912,3 +908,28 @@ def test_hold_deadline_expires_instead_of_fabricating_elapsed_time():
     assert reports[0].outcome is ExecutionOutcome.EXPIRED
     assert reports[0].t_end - reports[0].t_start < 1.0
     assert "hold interval" in reports[0].reason
+
+
+def test_overshoot_feedback_in_both_directions():
+    from dataclasses import replace
+
+    from rung.adapters.robolab.bridge import _report
+    from rung.contracts.action import ExecutionOutcome, TCPTarget
+
+    start = to_observation(fake_obs(flange=(0.45, 0.0, 0.2)), t=0.0)
+    for direction, correction in [(1, "-3.0"), (-1, "+3.0")]:
+
+        def shifted(distance, direction=direction):
+            return replace(start.tcp, pos=start.tcp.pos + np.array([direction * distance, 0, 0]))
+
+        target = TCPTarget(pose=shifted(0.10))
+        end = replace(start, tcp=shifted(0.13), t=1.0)
+        for stalled, outcome in [
+            (True, ExecutionOutcome.BLOCKED),
+            (False, ExecutionOutcome.EXPIRED),
+        ]:
+            report = _report(target, start, end, None, stalled=stalled)
+            assert report.outcome == outcome
+            assert "3.0 cm past the target on x" in report.reason
+            assert f"target minus actual {correction} cm" in report.reason
+            assert "converging" not in report.reason
