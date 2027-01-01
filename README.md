@@ -19,7 +19,13 @@ Linux GPU host, and inspect every model action and the native task result.
 Run offline on the CPU tabletop mock or use bounded actions and camera feedback
 with RoboLab’s DROID Franka and RoboDojo’s dual ARX X5 arms.
 
-[Unitree G1 developer preview](docs/g1.md) · Python policies for CleaningBench simulation.
+[Unitree G1 in CleaningBench](docs/g1.md) · Plan a simulated humanoid episode
+with a signed-in Claude Code, Gemini or Astra client. This experimental route
+requires separate simulator access for execution.
+
+```sh
+rung plan --env cleaningbench --robot g1 --model gpt-6-astra --auth subscription --json
+```
 
 [Documentation](docs/README.md) · [Quickstart](docs/quickstart.md) ·
 [Examples](examples/README.md) · [RoboLab guide](deploy/robolab/README.md) ·

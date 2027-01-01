@@ -22,6 +22,8 @@ PICKUP_PROFILES = {
 }
 
 
+G1_MODELS = ("claude-opus-5", "gemini-helium-low", "gpt-6-astra")
+
 KEYS = {
     "anthropic": ("ANTHROPIC_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
@@ -29,6 +31,7 @@ KEYS = {
 }
 TARGETS = {
     "mock": ("tabletop", None),
+    "cleaningbench": ("g1", None),
     "robolab": ("droid", "6.0.1"),
     "robodojo": ("dual-arx-x5", "5.1"),
 }
@@ -44,7 +47,9 @@ def robots():
             "env": env,
             "robot": robot,
             "isaac_sim": version,
-            "guide": f"deploy/{env}/README.md" if version else "docs/quickstart.md",
+            "guide": "docs/g1.md"
+            if env == "cleaningbench"
+            else (f"deploy/{env}/README.md" if version else "docs/quickstart.md"),
         }
         for env, (robot, version) in TARGETS.items()
     ]
@@ -87,6 +92,11 @@ def plan(args):
     if args.robot and args.robot != target["robot"]:
         return block("robot_mismatch", f"{args.env} uses {target['robot']}. Check rung robots.")
     result.update(target)
+    if args.env == "cleaningbench":
+        if args.auth != "subscription":
+            return block("unsupported_auth", "G1 requires explicit --auth subscription.")
+        if args.model not in G1_MODELS:
+            return block("unsupported_model", "Select a G1 subscription model from docs/g1.md.")
     try:
         provider = validate_direct_route(args.model, args.vendor, auth=args.auth)
     except ValueError as exc:
@@ -142,6 +152,23 @@ def plan(args):
         result["next"] = (
             "Check the deployment guide, host, model profile and calibration before launching."
         )
+        if args.env == "cleaningbench":
+            result["argv"] = [
+                "rung",
+                "g1",
+                "--model",
+                args.model,
+                "--auth",
+                "subscription",
+                "--task",
+                "CB02",
+                "--out",
+                "runs/g1",
+            ]
+            result["next"] = (
+                "Check login and quota, then use an authorized CleaningBench "
+                "environment or append --host <trusted-ssh-alias>. See docs/g1.md."
+            )
         if args.env == "robodojo" and auth == "subscription" and args.model in PICKUP_PROFILES:
             result["pickup"] = {
                 "task": "general_pickup",
@@ -187,7 +214,7 @@ def main(argv):
             help="Check local Claude Code login metadata, without inference",
         )
     if command == "plan":
-        parser.add_argument("--env", required=True, help="mock, robolab or robodojo")
+        parser.add_argument("--env", required=True, help="mock, robolab, robodojo or cleaningbench")
         parser.add_argument("--robot", help="optional expected robot ID from rung robots")
         parser.add_argument("--model", required=True)
         parser.add_argument("--vendor")
