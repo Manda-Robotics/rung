@@ -3,6 +3,7 @@
 
     rung models --json
     rung robots --json
+    rung g1 --help
     rung doctor --json
     rung plan --env robodojo --model gemini-4-argon --json
     rung run --policy scripted --out runs/first
@@ -126,6 +127,10 @@ def main(argv: list[str] | None = None) -> int:
         from rung.preflight import main as preflight
 
         return preflight(argv)
+    if argv and argv[0] == "g1":
+        from rung.g1 import main as g1
+
+        return g1(argv[1:])
     if argv and argv[0] == "inspect":
         from rung.inspect_run import main as inspect_run
 

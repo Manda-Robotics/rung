@@ -92,7 +92,9 @@ class G1:
         return np.tile(row, (ticks, 1))
 
 
-def run_episode(env, policy: Callable, *, seed: int = 0, max_ticks: int = 500):
+def run_episode(
+    env, policy: Callable, *, seed: int = 0, max_ticks: int = 500, on_result: Callable | None = None
+):
     """Call policy(observation) once per skill. Return execution metadata only."""
     if type(max_ticks) is not int or max_ticks < 1:
         raise ValueError("positive tick budget required")
@@ -108,11 +110,23 @@ def run_episode(env, policy: Callable, *, seed: int = 0, max_ticks: int = 500):
         actions = robot.compile(command)
         if len(actions) > max_ticks - ticks:
             return dict(ticks=ticks, stop="budget")
+        start = ticks
         for action in actions:
             raw, _, terminated, truncated, _ = env.step(action)
             ticks += 1
             if terminated or truncated:
-                return dict(ticks=ticks, stop="terminated" if terminated else "truncated")
+                break
+        if on_result:
+            on_result(
+                dict(
+                    ticks=ticks - start,
+                    total_ticks=ticks,
+                    terminated=bool(terminated),
+                    truncated=bool(truncated),
+                )
+            )
+        if terminated or truncated:
+            return dict(ticks=ticks, stop="terminated" if terminated else "truncated")
     return dict(ticks=ticks, stop="budget")
 
 

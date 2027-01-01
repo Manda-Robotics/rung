@@ -3,6 +3,11 @@
 Rung runs frontier models as robot policies. Start with the requested robot, model,
 environment and billing mode. Keep the coding agent and acting model distinct.
 
+For a simulated Unitree G1, read [CleaningBench](docs/g1.md). Plan with
+`rung plan --env cleaningbench --robot g1 --model gpt-6-astra --auth subscription --json`
+using the requested model. Use `rung g1` for execution on an authorized simulator.
+Check the native replay grade and review flags. Preserve the remote recording.
+
 For a subscription policy on a prepared RoboDojo host, follow
 [One-command RoboDojo pickup](deploy/robodojo/README.md#one-command-robodojo-pickup). Run the plan first.
 Offline subscription planning checks for the executable without running it.

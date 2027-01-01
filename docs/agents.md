@@ -21,6 +21,7 @@ Expect exit 1 and a failed task. Inspect the recording even after a failure.
 
 | Environment | Robot | Exact example | Execution |
 |---|---|---|---|
+| cleaningbench | g1 | `rung plan --env cleaningbench --model gpt-6-astra --auth subscription` | [G1 simulation and replay](g1.md) |
 | mock | tabletop | `rung plan --env mock --model fake` | `rung run` or legacy flags |
 | robolab | droid | `rung plan --env robolab --robot droid --model gemini-4-argon --auth api` | [RoboLab deployment](../deploy/robolab/README.md) |
 | robodojo | dual-arx-x5 | `rung plan --env robodojo --model gpt-6-astra --auth api` | [RoboDojo deployment](../deploy/robodojo/README.md) |
@@ -41,10 +42,10 @@ the exact model ID and choose `--auth subscription` or `--auth api`. The Claude
 subscription route can request a newer Claude ID outside the price catalog.
 The local CLI must report that exact model and a usage estimate. Stop on
 mismatch or login failure. The DROID launcher does not accept Claude Direct.
-For a simulated Unitree G1 use the [CleaningBench Python adapter](g1.md)
-and start with `python examples/g1.py` from the checkout. This requires a
-user-supplied policy for simulator tasks. The Direct CLI lists only its own
-routes. YAM and physical G1 execution are unavailable in this distribution.
+For a simulated Unitree G1 use [CleaningBench](g1.md). Run `python examples/g1.py`
+for a free CPU command check. Use `rung g1` for model control with an explicit
+subscription and an authorized simulator. YAM and physical G1 execution are
+unavailable in this distribution.
 
 ## Reading the result
 

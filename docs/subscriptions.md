@@ -10,6 +10,9 @@ The local client handles authentication and consumes that user's quota. The SSH
 relay sends robot observations to the workstation and returns actions and usage
 information to the simulator. Keep both machines and their run directories private.
 
+For a simulated Unitree G1, follow the [CleaningBench instructions](g1.md)
+after checking the client. The G1 route has its own command and replay report.
+
 ## 1. Check the client on the policy machine
 
 | Policy | User sign-in | Check | Example ID |

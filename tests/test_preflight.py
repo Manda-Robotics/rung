@@ -36,7 +36,7 @@ def test_discovery(capsys, monkeypatch):
     }
     robots = report(capsys, "robots")
     assert not robots["physical_execution"]
-    assert {r["robot"] for r in robots["robots"]} == {"tabletop", "dual-arx-x5", "droid"}
+    assert {r["robot"] for r in robots["robots"]} == {"tabletop", "dual-arx-x5", "droid", "g1"}
 
 
 @pytest.mark.parametrize(
