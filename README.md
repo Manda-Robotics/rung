@@ -59,6 +59,15 @@ RoboDojo grades `general_pickup`. Check `details["0"].success` in the native res
 Use a new folder for each attempt. For Gemini or Astra, use `gemini-helium-low` or
 `gpt-6-astra` in both commands. [Compare the three recorded episodes](docs/robodojo-pickup/README.md).
 
+### Reading the pickup score
+
+[![Compare precision scores on the RoboDojo agent track](https://img.shields.io/badge/RoboDojo%20%C2%B7%20agents-precision%20scores-735799)](https://physicalysis.com/rankings/agents/dojo?by=precision#chart "View the results on Physicalysis")
+
+In the [recorded pickup](docs/robodojo-pickup/gpt-6-astra.json), `score` is `100.0` and `details["0"].score` is `1.0`.
+Both describe the same episode. Use `details["0"].success` to count completed pickups and keep the layout ID with each result.
+
+All three examples use layout 0. For a broader comparison, the [RoboDojo agent track](https://robodojo-benchmark.com/leaderboard#agent) reports precision separately from the other skills.
+
 ## Give a project a RoboDojo pickup skill
 
 For repeated use, add the [pickup skill](skills/robodojo-pickup/SKILL.md) to a project.
