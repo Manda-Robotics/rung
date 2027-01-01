@@ -128,6 +128,7 @@ def episode(env, session, *, seed, calls, ticks):
 
 def _local(args):
     from cleanbench.env import CleaningBenchEnv
+    from cleanbench.verifiers import VLMConfig
     from cleanbench.verifiers.replay import verify_recording
 
     provider = validate_direct_route(args.model, auth=args.auth)
@@ -142,7 +143,9 @@ def _local(args):
     )
     if args.mailbox:
         session.subscription_relay = Mailbox(args.mailbox)
+    physics_only = VLMConfig(enabled=False)
     env = CleaningBenchEnv(
+        vlm_config=physics_only,
         task_id=args.task,
         action_mode="ee_delta",
         policy_hz=50.0,
@@ -160,7 +163,7 @@ def _local(args):
     finally:
         if hasattr(env, "close"):
             env.close()
-    grade = verify_recording(recording, task_id=args.task).to_dict()
+    grade = verify_recording(recording, task_id=args.task, vlm_config=physics_only).to_dict()
     return dict(status, task=args.task, model=args.model, seed=args.seed, grade=grade)
 
 
@@ -172,7 +175,7 @@ def _remote(args):
     _write(args.out / "remote.json", dict(directory=remote, mailbox=box))
     profile = DirectProfile(model=args.model, auth=args.auth, effort="low", timeout_s=165)
     argv = [
-        "rung",
+        args.remote_launcher or "rung",
         "g1",
         "--model",
         args.model,
@@ -191,7 +194,8 @@ def _remote(args):
         "--mailbox",
         box,
     ]
-    command = "cd /workspace/cleaningbench && exec timeout 2400 " + shlex.join(argv)
+    prefix = "" if args.remote_launcher else "cd /workspace/cleaningbench && "
+    command = prefix + "exec timeout 2400 " + shlex.join(argv)
     deadline = time.monotonic() + 2400
     with (
         (args.out / "worker.log").open("xb") as log,
@@ -256,10 +260,17 @@ def main(argv):
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--calls", type=int, default=12)
     parser.add_argument("--ticks", type=int, default=3000)
+    parser.add_argument("--remote-launcher", help="Absolute path of a trusted G1 wrapper on --host")
     route = parser.add_mutually_exclusive_group()
     route.add_argument("--host", help="Trusted SSH alias for a prepared simulator")
     route.add_argument("--mailbox", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.remote_launcher is not None and (
+        not args.host
+        or not args.remote_launcher.startswith("/")
+        or any(c in args.remote_launcher for c in "\n\r\x00")
+    ):
+        parser.error("--remote-launcher needs --host and an absolute executable path")
     if not 1 <= args.calls <= 12 or not 1 <= args.ticks <= 12000 or args.seed < 0:
         parser.error("Use 1–12 decisions, 1–12000 ticks and a nonnegative seed")
     try:

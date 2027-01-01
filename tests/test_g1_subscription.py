@@ -62,13 +62,18 @@ def bench(monkeypatch):
     )
 
     def factory(**kw):
+        assert kw["vlm_config"].enabled is False
         state.env = Simulator(**kw)
         return state.env
 
-    def verify(path, task_id):
+    def verify(path, task_id, vlm_config):
+        assert vlm_config.enabled is False
         assert task_id == "CB02" and path.read_bytes() == b"recorded" and state.env.closed
         return SimpleNamespace(to_dict=lambda: state.grade)
 
+    monkeypatch.setitem(
+        sys.modules, "cleanbench.verifiers", SimpleNamespace(VLMConfig=SimpleNamespace)
+    )
     monkeypatch.setitem(sys.modules, "cleanbench.env", SimpleNamespace(CleaningBenchEnv=factory))
     monkeypatch.setitem(
         sys.modules, "cleanbench.verifiers.replay", SimpleNamespace(verify_recording=verify)
@@ -166,7 +171,8 @@ def test_preflight(monkeypatch, capsys):
     assert plan["argv"][:2] == ["rung", "g1"] and not plan["live_verified"]
 
 
-def test_remote(bench, tmp_path, monkeypatch):
+@pytest.mark.parametrize("launcher", [None, "/opt/bench run/launch"])
+def test_remote(bench, tmp_path, monkeypatch, launcher):
     # Simulate the SSH boundary while retaining the real worker, mailbox and client relay.
     import shlex
     import threading
@@ -180,7 +186,9 @@ def test_remote(bench, tmp_path, monkeypatch):
 
         def __init__(self, cmd, **kw):
             assert cmd[-2] == "gpu" and "-oForwardAgent=no" in cmd
-            argv = shlex.split(cmd[-1].split("2400 rung ")[1])
+            executable, *argv = shlex.split(cmd[-1].split("2400 ")[1])
+            assert executable == (launcher or "rung")
+            assert cmd[-1].startswith("cd ") == (launcher is None)
             argv[argv.index("--out") + 1] = str(remote)
             argv[argv.index("--mailbox") + 1] = str(box)
 
@@ -220,7 +228,8 @@ def test_remote(bench, tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "check_output", read)
     monkeypatch.setattr(subprocess, "run", reply)
     monkeypatch.setattr(claude_code, "complete", lambda *a: response(MODELS[0], 1, "hold", {}))
-    assert main([*runner(out), "--host", "gpu", "--calls", "1"]) == 1
+    args = ["--remote-launcher", launcher] if launcher else []
+    assert main([*runner(out), "--host", "gpu", "--calls", "1", *args]) == 1
     assert (out / "result.json").read_bytes() == (remote / "result.json").read_bytes()
     assert len(bench.env.rows) == 25
 
